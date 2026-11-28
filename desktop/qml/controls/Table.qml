@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import Interlinea
 
 // The web's .table-wrap .table: a white box with a grey header row and a
@@ -16,12 +17,20 @@ Rectangle {
     // window, a large font), the wide fixed columns, those of buttons,
     // give way, down to what one button needs, so that the others keep
     // some room and nothing runs out of the table: their buttons go onto
-    // more lines.
+    // more lines. Narrower still (the least window), the table keeps the
+    // least its columns need and scrolls sideways.
     readonly property int keepFilled: 100
     readonly property int wideColumn: 200
     readonly property int narrowestWide: 160
+    readonly property real needed: {
+        let w = 0
+        for (const c of columns)
+            w += c.width ? (c.width >= wideColumn ? Math.min(c.width, narrowestWide) : c.width) : keepFilled
+        return w
+    }
+    readonly property real span: Math.max(width - 2, needed)
     readonly property var widths: {
-        const inner = width - 2
+        const inner = span
         let fixed = 0, wide = 0, weights = 0, fills = 0
         for (const c of columns) {
             if (c.width) {
@@ -56,40 +65,52 @@ Rectangle {
     Accessible.role: Accessible.Table
     Accessible.name: name
 
-    Rectangle {
-        id: head
+    Flickable {
+        id: scroller
         x: 1; y: 1
         width: table.width - 2
-        height: 40
-        radius: Theme.rPanel - 1
-        color: Theme.surface2
-        // Square at the bottom, where the rows follow.
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.radius; color: parent.color }
-        Repeater {
-            model: table.columns
-            Text {
-                required property var modelData
-                required property int index
-                x: table.colX(index) - 1 + Theme.s3
-                width: table.widths[index] - 2 * Theme.s3
-                height: head.height
-                verticalAlignment: Text.AlignVCenter
-                horizontalAlignment: modelData.align === "right" ? Text.AlignRight : Text.AlignLeft
-                text: modelData.title || ""
-                color: Theme.text2
-                font.family: Theme.font
-                font.pixelSize: Theme.small
-                font.weight: 600
-                elide: Text.ElideRight
-                Accessible.role: Accessible.ColumnHeader
+        height: head.height + body.implicitHeight
+        contentWidth: table.span
+        contentHeight: height
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentWidth > width + 0.5
+        clip: true
+        T.ScrollBar.horizontal: ScrollBar {}
+
+        Rectangle {
+            id: head
+            width: table.span
+            height: 40
+            radius: Theme.rPanel - 1
+            color: Theme.surface2
+            // Square at the bottom, where the rows follow.
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.radius; color: parent.color }
+            Repeater {
+                model: table.columns
+                Text {
+                    required property var modelData
+                    required property int index
+                    x: table.colX(index) - 1 + Theme.s3
+                    width: table.widths[index] - 2 * Theme.s3
+                    height: head.height
+                    verticalAlignment: Text.AlignVCenter
+                    horizontalAlignment: modelData.align === "right" ? Text.AlignRight : Text.AlignLeft
+                    text: modelData.title || ""
+                    color: Theme.text2
+                    font.family: Theme.font
+                    font.pixelSize: Theme.small
+                    font.weight: 600
+                    elide: Text.ElideRight
+                    Accessible.role: Accessible.ColumnHeader
+                }
             }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
         }
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
-    }
-    Column {
-        id: body
-        x: 1
-        y: head.height + 1
-        width: table.width - 2
+        Column {
+            id: body
+            y: head.height
+            width: table.span
+        }
     }
 }

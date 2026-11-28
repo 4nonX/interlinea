@@ -73,7 +73,8 @@ takes its notes from its section here.
   under another where they do not fit (the search over a memory's units,
   the row that makes an access token, the box to start a project, which
   all four boxes for dropping files use); the buttons' column of a table
-  gives way to the others, its buttons going onto more lines; the line
+  gives way to the others, its buttons going onto more lines, and a table
+  still too wide (the projects at the least window) scrolls sideways; the line
   under a term entry that says when it last changed wraps; tabs wider
   than their pane scroll sideways and bring the chosen one into view; in
   Terminology the entry keeps more of a narrow window.
