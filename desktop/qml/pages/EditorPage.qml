@@ -415,9 +415,23 @@ Item {
     }
 
     // Saving a segment from the version it was read in.
+    // Saves of a segment go one after another: each is sent with the
+    // version the one before it got back, so a confirm made while the
+    // automatic save is on its way is not taken for someone else's change.
+    property var saving: ({})
+    function saved(id) {
+        const queue = saving[id] || []
+        delete saving[id]
+        // The next save goes out; one with nothing to send leaves the
+        // way to those after it.
+        while (queue.length && !saving[id]) queue.shift()()
+        if (queue.length) saving[id] = saving[id].concat(queue)
+    }
     function save(id, target, status, warnings, from, done) {
+        if (saving[id]) { saving[id].push(() => save(id, target, status, warnings, from, done)); return }
         const row = rowOf[id]
         if (row === undefined) return
+        saving[id] = []
         const seg = segments[row]
         const edit = { target: target, status: status }
         if (warnings && warnings.length) edit.warnings = warnings
@@ -435,12 +449,14 @@ Item {
                     }, { file: file, lang: targetLang })
                 } else say(Fmt.fill(qsTr("The segment was not saved: {error}"), { error: r.error.message }))
                 if (done) done(false)
+                saved(id)
                 return
             }
             put(r.data)
             if (id !== activeId || !te || Backend.sameContent(te.content, r.data.target)) clearPending(id)
             applyFilter()
             if (done) done(true)
+            saved(id)
         }, { file: file, lang: targetLang, segment: id }, seg.version || 0)
     }
     function showConflict(id, theirs) {

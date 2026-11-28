@@ -57,6 +57,10 @@ takes its notes from its section here.
   empty: their rows asked for what a list with named fields does not
   give, and stayed without text. They show the choice's own text for
   each row now.
+- Desktop app: a segment confirmed while its automatic save was still
+  on its way (just after a match went in) could be taken for someone
+  else's change, showing a conflict with one's own translation and
+  staying on the segment. Saves of a segment now go one after another.
 - Desktop app: the box where a segment is split showed no cursor (Qt
   draws none in a text that cannot be changed); a blinking line now shows
   where it will be split.
