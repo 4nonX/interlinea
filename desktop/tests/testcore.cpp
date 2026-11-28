@@ -96,7 +96,19 @@ static void checkItem(QQuickItem *item, const QRectF &clip, QStringList *found)
 
 QString layoutProblems(QQuickWindow *window)
 {
-    QTest::qWait(300);
+    // A size asked for may be refused by the system (larger than the
+    // screen, at 150 %) and answered later with another: the check waits
+    // until the window keeps one size and its content has taken it.
+    QSize last = window->size();
+    int same = 0;
+    for (int i = 0; i < 50 && same < 3; ++i) {
+        QTest::qWait(100);
+        const QSize now = window->size();
+        const QSizeF content = window->contentItem()->size();
+        same = (now == last && qFuzzyCompare(content.width(), qreal(now.width())) && qFuzzyCompare(content.height(), qreal(now.height()))) ? same + 1 : 0;
+        last = now;
+    }
+    QTest::qWait(200);
     QStringList found;
     checkItem(window->contentItem(), QRectF(0, 0, window->width(), window->height()), &found);
     found.removeDuplicates();
