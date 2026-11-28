@@ -65,7 +65,12 @@ static void checkItem(QQuickItem *item, const QRectF &clip, QStringList *found)
         if (plain && !wraps && !elides && content > item->width() + 1.5 && item->width() > 0)
             found->append(QStringLiteral("text wider than its place (%1 for %2): \"%3\"").arg(content).arg(item->width()).arg(text.left(80)));
         else if (plain && box.width() > 0 && (box.right() > clip.right() + 1.5 || box.left() < clip.left() - 1.5) && clip.width() > 0)
-            found->append(QStringLiteral("text out of its part: \"%1\"").arg(text.left(80)));
+            found->append(QStringLiteral("text out of its part: \"%1\" (at %2 to %3, the part %4 to %5)")
+                              .arg(text.left(80))
+                              .arg(box.left())
+                              .arg(box.right())
+                              .arg(clip.left())
+                              .arg(clip.right()));
         else if (QQuickItem *p = item->parentItem(); plain && p && p->inherits("QQuickLayout") && p->width() > 0) {
             const QRectF in = p->mapRectToScene(QRectF(0, 0, p->width(), p->height()));
             if (box.right() > in.right() + 1.5)

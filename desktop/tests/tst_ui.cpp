@@ -48,7 +48,7 @@ private slots:
             for (const QSize size : {QSize(800, 520), QSize(900, 600), QSize(1280, 800), QSize(1920, 1080)}) {
                 app.window->resize(size);
                 const QString broken = layoutProblems(app.window);
-                QVERIFY2(broken.isEmpty(), qPrintable(QStringLiteral("%1 at %2x%3:\n%4").arg(page).arg(size.width()).arg(size.height()).arg(broken)));
+                QVERIFY2(broken.isEmpty(), qPrintable(QStringLiteral("%1 at %2x%3 (the window %4x%5):\n%6").arg(page).arg(size.width()).arg(size.height()).arg(app.window->width()).arg(app.window->height()).arg(broken)));
             }
             app.shot(page);
         }
