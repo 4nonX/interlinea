@@ -1,6 +1,5 @@
 #include "testcore.h"
 
-#include <QElapsedTimer>
 #include <QFile>
 #include <QJSValue>
 #include <QJsonArray>
@@ -225,31 +224,20 @@ private slots:
                 kaution = v.toMap();
         app.call(tb, "deleteEntry", {kaution, QStringLiteral("Kaution")});
         QTRY_COMPARE_WITH_TIMEOUT(app.notice(), QStringLiteral("Deleted the entry “Kaution”"), 10000);
-        // The entry merged into another is among the deleted as well. Asked
-        // again until it is there: a reload on the server's news of the
-        // change may come after the first answer and take its place.
+        // The entry merged into another is among the deleted as well, in
+        // the view of the deleted entries, which a reload on the server's
+        // news of the change reads again.
         const auto deletedIds = [tb] {
             QStringList ids;
             for (const QVariant &d : tb->property("deleted").toList())
                 ids << d.toMap().value("entryId").toString();
             return ids;
         };
-        // Each asking empties the list until its answer is there, so each
-        // answer is waited for before it is read; a slow one is not asked
-        // over.
-        bool among = false;
-        QElapsedTimer clock;
-        clock.start();
-        while (!among && clock.elapsed() < 30000) {
-            app.call(tb, "loadDeleted");
-            QTRY_VERIFY_WITH_TIMEOUT(!tb->property("deleted").isNull(), 10000);
-            among = deletedIds().contains(id);
-            if (!among)
-                QTest::qWait(300);
-        }
-        QVERIFY2(among, qPrintable(deletedIds().join(QLatin1Char(' '))));
+        app.call(tb, "setView", {2});
+        QTRY_VERIFY2_WITH_TIMEOUT(deletedIds().contains(id), qPrintable(deletedIds().join(QLatin1Char(' '))), 20000);
         app.call(tb, "bringBack", {id});
         QTRY_VERIFY_WITH_TIMEOUT(waitFor(api->get(QStringLiteral("/api/termbases/Kanzlei%20Weber/entries/") + id)).ok(), 10000);
+        app.call(tb, "setView", {0});
 
         // A TBX file in: its entries are there.
         QFile tbx(QStringLiteral(INTERLINEA_FIXTURES "/glossar.tbx"));
