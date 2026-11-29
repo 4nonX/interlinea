@@ -122,6 +122,10 @@ static QQuickItem *topAt(QQuickItem *item, const QPointF &scene)
             return hit;
     if (item->inherits("QQuickOverlay"))
         return nullptr;
+    // A text takes a press only on a link of its own, and lets any other
+    // through to what is under it.
+    if (item->inherits("QQuickText") && !item->property("text").toString().contains(QLatin1String("<a "), Qt::CaseInsensitive))
+        return nullptr;
     if (item->isEnabled() && (item->acceptedMouseButtons() & Qt::LeftButton) && item->contains(local))
         return item;
     return nullptr;
