@@ -155,7 +155,7 @@ private slots:
         QString kinds;
         for (const QJsonValue &v : waitFor(app.api()->get(QStringLiteral("/api/providers"))).array())
             kinds += v.toObject().value("name").toString() + QLatin1Char('=') + v.toObject().value("kind").toString() + QLatin1Char(' ');
-        QCOMPARE(kinds, QStringLiteral("Checker=check DeepL=translate Echo=translate "));
+        QCOMPARE(kinds, QStringLiteral("Anthropic (Claude)=translate Checker=check DeepL=translate Echo=translate "));
 
         // An access token for a program.
         const int before = int(waitFor(app.api()->get(QStringLiteral("/api/me/tokens"))).array().size());
