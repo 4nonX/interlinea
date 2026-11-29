@@ -63,6 +63,19 @@ private slots:
         app.show(QStringLiteral("settings"));
         const QString here = app.connections.local()->id();
 
+        // Help, About Interlinea opens a window with the version, from
+        // which the licence is read.
+        QVERIFY(app.find(QStringLiteral("aboutItem")));
+        app.call(QStringLiteral("aboutItem"), "triggered");
+        QTRY_VERIFY(app.get(QStringLiteral("about"), "opened").toBool());
+        QCOMPARE(app.get(QStringLiteral("aboutVersion"), "text").toString(), QStringLiteral("Interlinea ") + app.backend.version());
+        QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window)));
+        QVERIFY(app.click(QStringLiteral("aboutLicence")));
+        QTRY_VERIFY(app.get(QStringLiteral("aboutLicenceText"), "opened").toBool());
+        app.call(QStringLiteral("aboutLicenceText"), "close");
+        app.call(QStringLiteral("about"), "close");
+        QTRY_VERIFY(!app.get(QStringLiteral("about"), "opened").toBool());
+
         // The licence, in full.
         QVERIFY(app.click(QStringLiteral("readLicence")));
         QTRY_VERIFY(app.get(QStringLiteral("licence"), "opened").toBool());

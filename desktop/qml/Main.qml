@@ -105,7 +105,7 @@ T.ApplicationWindow {
         Menu {
             title: qsTr("Help")
             MenuItem { text: qsTr("Documentation"); onTriggered: Qt.openUrlExternally("https://github.com/4nonX/interlinea#readme") }
-            MenuItem { text: qsTr("About Interlinea"); onTriggered: window.show("settings") }
+            MenuItem { objectName: "aboutItem"; text: qsTr("About Interlinea"); onTriggered: aboutDialog.open() }
         }
     }
 
@@ -144,6 +144,7 @@ T.ApplicationWindow {
     }
 
     Toast { id: toast; objectName: "toast" }
+    AboutDialog { id: aboutDialog; objectName: "about" }
 
     RowLayout {
         anchors.fill: parent

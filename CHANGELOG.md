@@ -7,6 +7,13 @@ takes its notes from its section here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop app: Help, About Interlinea seemed to do nothing: it went to
+  the settings, whose part about Interlinea is at the bottom, out of
+  sight. It opens a window of its own, with the version of the app and
+  of its core, the licence and the source code.
+
 ## [0.6.0] - 2026-11-28
 
 ### Added

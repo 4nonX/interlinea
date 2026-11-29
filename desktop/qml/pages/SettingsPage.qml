@@ -796,18 +796,5 @@ Page {
         text: Fmt.fill(qsTr("Interlinea {version}. Open source: a translation workspace with its editor, terminology, memories and projects."), { version: Backend.version })
     }
 
-    Dialog {
-        id: licenceDialog
-        objectName: "licence"
-        title: qsTr("GNU Affero General Public License, version 3")
-        wide: true
-        TextArea {
-            Layout.fillWidth: true
-            implicitHeight: 420
-            text: licenceDialog.visible ? Backend.licence() : ""
-            area.readOnly: true
-            Accessible.name: qsTr("The licence")
-        }
-        buttons: Button { kind: "primary"; text: qsTr("Close"); onClicked: licenceDialog.close() }
-    }
+    LicenceDialog { id: licenceDialog; objectName: "licence" }
 }
