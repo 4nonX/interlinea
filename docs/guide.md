@@ -257,4 +257,5 @@ Settings has:
   and assistants ([integration.md](integration.md));
 - spelling dictionaries, project templates and your name;
 - in the browser client, what is saved in the browser and deleting it;
-- About Interlinea: the version, the licence and the copyright notice.
+- About Interlinea: the version, the licence and the copyright notice
+  (in the desktop app also under Help, About Interlinea).
