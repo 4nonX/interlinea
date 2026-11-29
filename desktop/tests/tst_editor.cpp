@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
 #include <QStandardPaths>
@@ -148,6 +149,21 @@ private slots:
         ed->setProperty("find", QStringLiteral("RENT"));
         QTRY_COMPARE(ed->property("found").toInt(), 2);
         ed->setProperty("find", QString());
+        // Typed into the search key by key, and taken back key by key: the
+        // search keeps the keyboard while the rows shown change under it
+        // (the open segment's editor is made again each time).
+        QObject *search = app.find(QStringLiteral("findInSegments"));
+        QVERIFY(app.type(search, QStringLiteral("Miete")));
+        QTRY_COMPARE(ed->property("find").toString(), QStringLiteral("Miete"));
+        QTRY_COMPARE(ed->property("found").toInt(), 2);
+        for (int i = 0; i < 3; ++i) {
+            QTest::keyClick(app.window, Qt::Key_Backspace);
+            QTest::qWait(30);
+            QCOMPARE(app.window->activeFocusItem(), qobject_cast<QQuickItem *>(search));
+        }
+        QCOMPARE(ed->property("find").toString(), QStringLiteral("Mi"));
+        QVERIFY(app.type(search, QString()));
+        QTRY_COMPARE(ed->property("find").toString(), QString());
 
         // Find and replace: counted first; what changes is a draft again.
         const QVariantMap counted = app.call(ed, "replaceCount", {QStringLiteral("rent"), QStringLiteral("lease"), false, true}).toMap();

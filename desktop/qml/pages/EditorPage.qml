@@ -216,12 +216,21 @@ Item {
         goToSegment(segments[shownRows[next]].id)
     }
 
-    // The editor of the open segment comes and goes with its row.
+    // The editor of the open segment comes and goes with its row, and is
+    // made again whenever the rows shown change (a letter typed into the
+    // search, a filter). It takes the keyboard unless one is typing in
+    // another field, such as the search, which keeps it.
     function attach(editor) {
         te = editor
         editor.setContent(loadedTarget)
         typed()
-        editor.textEdit.forceActiveFocus()
+        if (!typingElsewhere(editor)) editor.textEdit.forceActiveFocus()
+    }
+    function typingElsewhere(editor) {
+        const f = page.Window.activeFocusItem
+        if (!f || !(f instanceof TextInput || f instanceof TextEdit)) return false
+        for (let p = f; p; p = p.parent) if (p === list || p === editor) return false
+        return true
     }
     function detach(editor) { if (te === editor) te = null }
     function editable() { return !!activeSegment && !!te && !activeSegment.locked }
@@ -1066,6 +1075,7 @@ Item {
                         Layout.maximumWidth: 200
                         Layout.minimumWidth: 100
                         implicitHeight: 28
+                        objectName: "findInSegments"
                         placeholderText: qsTr("Find in the segments")
                         text: page.find
                         onTextEdited: page.find = text

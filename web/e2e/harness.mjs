@@ -221,14 +221,37 @@ export async function start({ teamServer = false } = {}) {
   };
   // What is clicked may still be on its way after a page load or a step,
   // or greyed out while a file is read: it is waited for, as a person
-  // waits for the button.
+  // waits for the button. It is clicked as a person clicks: scrolled into
+  // view, then pressed with the mouse at its middle, which fails when
+  // something else stands there and would take the click.
   const click = async (sel, txt) => {
-    const script = `(() => { const els = [...document.querySelectorAll(${JSON.stringify(sel)})]; const el = ${txt ? `els.find(e => e.textContent.includes(${JSON.stringify(txt)}))` : "els[0]"}; if (!el || el.disabled) return false; el.click(); return true; })()`;
+    const script = `(() => {
+      const els = [...document.querySelectorAll(${JSON.stringify(sel)})];
+      const el = ${txt ? `els.find(e => e.textContent.includes(${JSON.stringify(txt)}))` : "els[0]"};
+      if (!el) return { why: "not found" };
+      if (el.disabled) return { why: "disabled" };
+      el.scrollIntoView({ block: "center", inline: "center" });
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return { why: "not shown" };
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      const mine = hit && (hit === el || el.contains(hit) || (el.labels && [...el.labels].some((l) => l.contains(hit))));
+      if (!mine) return { why: "covered by " + (hit ? hit.tagName.toLowerCase() + (hit.className ? "." + String(hit.className).split(" ").join(".") : "") + " " + JSON.stringify((hit.textContent || "").trim().slice(0, 40)) : "nothing") };
+      return { x, y };
+    })()`;
+    let last = "not found";
     for (let t = 0; t < 10000; t += 100) {
-      if (await evaluate(script)) return true;
+      const r = await evaluate(script);
+      if (r.x !== undefined) {
+        await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y });
+        await send("Input.dispatchMouseEvent", { type: "mousePressed", x: r.x, y: r.y, button: "left", clickCount: 1 });
+        await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: r.x, y: r.y, button: "left", clickCount: 1 });
+        return true;
+      }
+      last = r.why;
       await sleep(100);
     }
-    throw new Error(`not found: ${sel} ${txt ?? ""}`);
+    throw new Error(`cannot click ${sel} ${txt ?? ""}: ${last}`);
   };
   const text = () => evaluate("document.querySelector('main').innerText");
   const body = () => evaluate("document.body.innerText");

@@ -244,6 +244,16 @@ static void checkTips(QQuickItem *item, QStringList *found)
         if (o->metaObject()->indexOfMethod("place()") >= 0)
             QMetaObject::invokeMethod(o, "place");
         const QRectF tip(o->property("x").toReal(), o->property("y").toReal(), o->property("implicitWidth").toReal(), o->property("implicitHeight").toReal());
+        // As big as its text, or as wide as it may be with its text wrapped.
+        auto *text = o->property("contentItem").value<QQuickItem *>();
+        const qreal pads = o->property("leftPadding").toReal() + o->property("rightPadding").toReal();
+        const qreal most = o->property("maxWidth").isValid() ? o->property("maxWidth").toReal() : 1e9;
+        if (!o->property("text").toString().isEmpty() && text
+            && (tip.height() < 4 || tip.width() + 0.5 < std::min(most, text->implicitWidth() + pads)))
+            found->append(QStringLiteral("the tip \"%1\" is smaller (%2x%3) than its text, which spills over what is under it")
+                              .arg(o->property("text").toString().left(60))
+                              .arg(tip.width())
+                              .arg(tip.height()));
         if (tip.intersects(QRectF(0, 0, item->width(), item->height())))
             found->append(QStringLiteral("the tip \"%1\" stands on what it tells of, %2").arg(o->property("text").toString().left(60), nameOf(item)));
     }
@@ -392,6 +402,17 @@ QString layoutProblems(QQuickWindow *window)
     checkChoices(window, &found);
     checkButtons(window, window->contentItem(), &found);
     checkTips(window->contentItem(), &found);
+    // An open popup has a size: one of none shows what is in it spilt,
+    // without its ground.
+    std::function<void(QQuickItem *)> popups = [&](QQuickItem *item) {
+        if (!item->isVisible())
+            return;
+        if (item->inherits("QQuickPopupItem") && (item->width() < 1 || item->height() < 1))
+            found.append(QStringLiteral("the popup \"%1\" is open at %2x%3").arg(nameOf(item->parent())).arg(item->width()).arg(item->height()));
+        for (QQuickItem *c : item->childItems())
+            popups(c);
+    };
+    popups(window->contentItem());
     found.removeDuplicates();
     return found.join(QLatin1Char('\n'));
 }
@@ -597,14 +618,31 @@ bool QmlApp::type(QObject *field, const QString &text, bool clear) const
         QTest::keyClick(window, Qt::Key_Delete);
         return true;
     }
-    // Each character as a key pressed and let go, with its text.
+    // Each character as a key pressed and let go, with its text; after
+    // each, what the app does with it happens, and the field must still
+    // have the keyboard: one that loses it after a key (a list redrawn
+    // that takes the focus) fails the test that types into it.
+    const auto holds = [this, item] {
+        QQuickItem *f = window->activeFocusItem();
+        return f && (f == item || item->isAncestorOf(f));
+    };
     for (const QChar ch : text) {
         QKeyEvent press(QEvent::KeyPress, Qt::Key_unknown, Qt::NoModifier, QString(ch));
         QKeyEvent release(QEvent::KeyRelease, Qt::Key_unknown, Qt::NoModifier, QString(ch));
         QCoreApplication::sendEvent(window, &press);
         QCoreApplication::sendEvent(window, &release);
+        QTest::qWait(5);
+        if (!holds()) {
+            qWarning().noquote() << QStringLiteral("typing \"%1\" into \"%2\": the field lost the keyboard after \"%3\"")
+                                        .arg(text, nameOf(item), ch);
+            return false;
+        }
     }
     QTest::qWait(20);
+    if (!holds()) {
+        qWarning().noquote() << QStringLiteral("typing \"%1\" into \"%2\": the field lost the keyboard after it").arg(text, nameOf(item));
+        return false;
+    }
     return true;
 }
 

@@ -18,6 +18,16 @@ takes its notes from its section here.
   something covers; every test's layout check fails on a button
   covered or a tip that would stand on its part, and each page's parts
   with a tip are hovered till it shows, then checked to take the click.
+- Desktop app: tips had no size, so their text was drawn without its
+  ground over what was under it ("Memories (Ctrl+2)" over the sidebar).
+  A tip is as big as its text now, and wraps a long one. The layout
+  check fails on a tip smaller than its text and on an open popup of
+  no size.
+- Desktop app: the search of the editor lost the keyboard after each
+  letter typed or taken back: every change of the rows shown made the
+  open segment's editor again, which took the keyboard. It takes it
+  only when one is not typing in another field. The tests type key by
+  key and fail when the field loses the keyboard on the way.
 
 ## [0.6.1] - 2026-11-29
 

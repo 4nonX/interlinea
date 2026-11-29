@@ -13,6 +13,12 @@ T.ToolTip {
     id: control
     property var at: null
     readonly property int gap: 6
+    // Its size, from its text: the template gives it none, which left a
+    // tip 0 by 0 with its text spilt, without a ground, over what is
+    // under it. Long ones wrap at maxWidth.
+    readonly property int maxWidth: 360
+    implicitWidth: Math.min(maxWidth, Math.max(implicitBackgroundWidth + leftInset + rightInset, implicitContentWidth + leftPadding + rightPadding))
+    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
     delay: 500
     margins: 4
     padding: 6
