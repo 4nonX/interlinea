@@ -60,6 +60,7 @@ ColumnLayout {
                     }
                 }
                 IconButton {
+                    objectName: "removeField:" + frow.index
                     iconName: "trash"
                     tip: Fmt.fill(qsTr("Remove {field}"), { field: frow.label })
                     onClicked: { const next = table.fields.filter((f, k) => k !== frow.index); table.fields = next; table.changed(next) }

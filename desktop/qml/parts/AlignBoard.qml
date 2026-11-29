@@ -193,9 +193,12 @@ Item {
         acceptedButtons: Qt.LeftButton
         propagateComposedEvents: true
         property var pressedPort: null
+        // Where the pointer is, for the tip that tells what is under it.
+        property point pointer: Qt.point(0, 0)
         cursorShape: board.hoverPort ? Qt.CrossCursor : board.hoverLine >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
         function at(mouse) { return Qt.point(mouse.x + x, mouse.y) }
         onPositionChanged: mouse => {
+            pointer = Qt.point(mouse.x, mouse.y)
             const m = at(mouse)
             if (pressedPort) {
                 board.pulling = { side: pressedPort[0], index: pressedPort[1], x: m.x, y: m.y }
@@ -232,6 +235,7 @@ Item {
             else if (to && to[0] !== from[0]) board.d.pull(from[0], from[1], to[1])
         }
         ToolTip {
+            at: parent.pointer
             visible: !!board.hoverPort || board.hoverLine >= 0
             text: board.hoverPort ? qsTr("Pull from here to the segment that belongs to it") : qsTr("Take this line away")
             delay: 500

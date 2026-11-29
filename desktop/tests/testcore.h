@@ -5,11 +5,13 @@
 #include "connectionmanager.h"
 #include "corelauncher.h"
 
+#include <QPointF>
 #include <QQmlApplicationEngine>
 #include <QString>
 #include <QTemporaryDir>
 #include <QVariant>
 
+class QQuickItem;
 class QQuickWindow;
 
 // The core the tests run against: INTERLINEA_CORE, or the one built next to
@@ -32,6 +34,12 @@ ApiResult waitFor(ApiReply *reply);
 // or running out of the part it is in), for a test to say there is
 // nothing.
 QString layoutProblems(QQuickWindow *window);
+// What stops a pointer pressing item at its middle, after scrolling it
+// into view: empty when nothing does; *at is the point, in the window.
+QString pointerReach(QQuickItem *item, QPointF *at);
+// On every page part with a tip: hovered until its tip shows, whether the
+// tip leaves it free for the click. Empty when all are.
+QString hoverProblems(QQuickWindow *window);
 
 // The whole app as a person sees it: its window from the QML interface,
 // on the connections of a core. Parts of the window are found by their
@@ -59,8 +67,10 @@ public:
     QVariant call(QObject *target, const char *method, const QVariantList &args = {}) const;
     QVariant call(const QString &name, const char *method, const QVariantList &args = {}) const;
     QVariant get(const QString &name, const char *property) const;
-    // Clicks a button, as the mouse or the space key does; false when
-    // there is none or it can't be clicked.
+    // Clicks a button with the mouse at its middle, scrolled into view
+    // first, as a person does; false (and why, in the log) when there is
+    // none, it is disabled or something else is over it, so a button a
+    // tip or another part covers fails the test that clicks it.
     bool click(const QString &name) const;
     // Whether a button is there to be clicked.
     bool clickable(const QString &name) const;

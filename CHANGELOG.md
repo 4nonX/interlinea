@@ -7,6 +7,18 @@ takes its notes from its section here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop app: a button with a tip (the bin of a field, the sidebar's
+  pages, the icons of a termbase and others) did nothing once the
+  pointer had rested on it: the tip opened over the button and took the
+  click. A tip now stands above what it tells of, below or beside it
+  where there is no room, never on it. The tests click as a person
+  does, with the mouse at the middle of a button, and fail on one that
+  something covers; every test's layout check fails on a button
+  covered or a tip that would stand on its part, and each page's parts
+  with a tip are hovered till it shows, then checked to take the click.
+
 ## [0.6.1] - 2026-11-29
 
 ### Fixed

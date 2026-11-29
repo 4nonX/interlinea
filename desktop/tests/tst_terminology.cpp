@@ -4,6 +4,7 @@
 #include <QJSValue>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QSet>
 #include <QSettings>
@@ -146,6 +147,28 @@ private slots:
         QTRY_VERIFY(!app.find(dlg, QStringLiteral("fieldGroup:note"))->property("checked").toBool());
         QVERIFY(app.find(dlg, QStringLiteral("fieldGroup:usage"))->property("checked").toBool());
         QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window)));
+
+        // A field is taken out with its bin, also once the bin's tip shows
+        // after the pointer rests on it: the tip stands beside the bin,
+        // and the click is the bin's.
+        auto *bin = qobject_cast<QQuickItem *>(app.find(dlg, QStringLiteral("removeField:0")));
+        QVERIFY(bin);
+        const QString first = dlg->property("fieldDrafts").toList().value(0).toMap().value("name").toString();
+        const int before = dlg->property("fieldDrafts").toList().size();
+        QPointF at;
+        QVERIFY2(pointerReach(bin, &at).isEmpty(), qPrintable(pointerReach(bin, &at)));
+        QTest::mouseMove(app.window, at.toPoint());
+        QObject *tip = nullptr;
+        for (QObject *o : bin->children())
+            if (o->inherits("QQuickToolTip"))
+                tip = o;
+        QVERIFY(tip);
+        QTRY_VERIFY_WITH_TIMEOUT(tip->property("opened").toBool(), 3000);
+        QVERIFY(app.click(bin));
+        QTRY_COMPARE(dlg->property("fieldDrafts").toList().size(), before - 1);
+        QVERIFY(!names().contains(first));
+        const QString covered = hoverProblems(app.window);
+        QVERIFY2(covered.isEmpty(), qPrintable(covered));
         app.call(dlg, "close");
     }
 

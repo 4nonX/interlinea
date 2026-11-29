@@ -51,6 +51,10 @@ private slots:
                 const QString broken = layoutProblems(app.window);
                 QVERIFY2(broken.isEmpty(), qPrintable(QStringLiteral("%1 at %2x%3 (the window %4x%5):\n%6").arg(page).arg(size.width()).arg(size.height()).arg(app.window->width()).arg(app.window->height()).arg(broken)));
             }
+            // Each part with a tip, hovered till the tip shows, is still
+            // the part a click there goes to.
+            const QString covered = hoverProblems(app.window);
+            QVERIFY2(covered.isEmpty(), qPrintable(QStringLiteral("%1:\n%2").arg(page, covered)));
             app.shot(page);
         }
     }

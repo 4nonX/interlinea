@@ -3,6 +3,7 @@
 #include "iconprovider.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QKeyEvent>
@@ -11,6 +12,9 @@
 #include <QSignalSpy>
 #include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
+
+#include <algorithm>
+#include <functional>
 
 Q_IMPORT_QML_PLUGIN(InterlineaPlugin)
 
@@ -98,6 +102,195 @@ static void checkItem(QQuickItem *item, const QRectF &clip, QStringList *found)
         within = clip.intersected(box);
     for (QQuickItem *c : item->childItems())
         checkItem(c, within, found);
+}
+
+// The part a press at scene point goes to: the topmost visible, enabled
+// part there that takes the left button, as the window delivers a press.
+// The overlay of popups takes nothing itself; its popups do.
+static QQuickItem *topAt(QQuickItem *item, const QPointF &scene)
+{
+    if (!item->isVisible() || item->opacity() <= 0.0)
+        return nullptr;
+    const QPointF local = item->mapFromScene(scene);
+    if (item->clip() && !item->contains(local))
+        return nullptr;
+    QList<QQuickItem *> kids = item->childItems();
+    std::stable_sort(kids.begin(), kids.end(), [](QQuickItem *a, QQuickItem *b) { return a->z() < b->z(); });
+    for (qsizetype i = kids.size() - 1; i >= 0; --i)
+        if (QQuickItem *hit = topAt(kids[i], scene))
+            return hit;
+    if (item->inherits("QQuickOverlay"))
+        return nullptr;
+    if (item->isEnabled() && (item->acceptedMouseButtons() & Qt::LeftButton) && item->contains(local))
+        return item;
+    return nullptr;
+}
+
+// The popup an item is in (its popup item's QObject parent), if any.
+static QObject *popupOf(QQuickItem *item)
+{
+    for (QQuickItem *p = item; p; p = p->parentItem())
+        if (p->inherits("QQuickPopupItem"))
+            return p->parent();
+    return nullptr;
+}
+
+static QString nameOf(QObject *o)
+{
+    for (const char *key : {"objectName", "text", "tip", "title", "placeholder"}) {
+        const QString v = o->property(key).toString();
+        if (!v.isEmpty())
+            return v.left(60);
+    }
+    return QString::fromLatin1(o->metaObject()->className());
+}
+
+// Scrolls each Flickable around item so that its middle shows.
+static void bringIntoView(QQuickItem *item)
+{
+    for (QQuickItem *p = item->parentItem(); p; p = p->parentItem()) {
+        if (!p->inherits("QQuickFlickable"))
+            continue;
+        auto *content = p->property("contentItem").value<QQuickItem *>();
+        if (!content)
+            continue;
+        const QPointF mid = item->mapToItem(content, QPointF(item->width() / 2, item->height() / 2));
+        const qreal cy = p->property("contentY").toReal(), cx = p->property("contentX").toReal();
+        const qreal h = p->height(), w = p->width();
+        const qreal oy = p->property("originY").toReal(), ox = p->property("originX").toReal();
+        const qreal maxY = std::max(oy, oy + p->property("contentHeight").toReal() - h);
+        const qreal maxX = std::max(ox, ox + p->property("contentWidth").toReal() - w);
+        if (mid.y() < cy + 8 || mid.y() > cy + h - 8)
+            p->setProperty("contentY", std::clamp(mid.y() - h / 2, oy, maxY));
+        if (mid.x() < cx + 8 || mid.x() > cx + w - 8)
+            p->setProperty("contentX", std::clamp(mid.x() - w / 2, ox, maxX));
+    }
+}
+
+static QString reachNow(QQuickItem *item, QPointF *at)
+{
+    QQuickWindow *window = item->window();
+    if (!window)
+        return QStringLiteral("not in a window");
+    for (QQuickItem *p = item; p; p = p->parentItem())
+        if (!p->isVisible() || p->opacity() <= 0.0)
+            return QStringLiteral("not shown");
+    if (!item->isEnabled())
+        return QStringLiteral("disabled");
+    const QPointF mid = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+    *at = mid;
+    if (!QRectF(0, 0, window->width(), window->height()).contains(mid))
+        return QStringLiteral("its middle is out of the window");
+    for (QQuickItem *p = item->parentItem(); p; p = p->parentItem())
+        if (p->clip() && !p->contains(p->mapFromScene(mid)))
+            return QStringLiteral("its middle is cut off by %1").arg(nameOf(p));
+    QQuickItem *hit = topAt(window->contentItem(), mid);
+    if (hit == item || (hit && item->isAncestorOf(hit)))
+        return QString();
+    if (!hit)
+        return QStringLiteral("it takes no press");
+    QObject *popup = popupOf(hit);
+    return QStringLiteral("%1 \"%2\"%3 is over it").arg(QString::fromLatin1(hit->metaObject()->className()), nameOf(popup ? popup : hit),
+                                                        popup ? QStringLiteral(" (a popup)") : QString());
+}
+
+QString pointerReach(QQuickItem *item, QPointF *at)
+{
+    bringIntoView(item);
+    QString why;
+    QElapsedTimer clock;
+    clock.start();
+    do {
+        QTest::qWait(why.isEmpty() && clock.elapsed() == 0 ? 0 : 30);
+        why = reachNow(item, at);
+    } while (!why.isEmpty() && why != QLatin1String("disabled") && why != QLatin1String("not shown") && clock.elapsed() < 2000);
+    return why;
+}
+
+// Every button shown must be the part a press at its middle goes to,
+// unless a modal dialog stands over it, as it may.
+static void checkButtons(QQuickWindow *window, QQuickItem *item, QStringList *found)
+{
+    if (!item->isVisible() || item->opacity() <= 0.0)
+        return;
+    if (item->inherits("QQuickAbstractButton") && item->isEnabled() && item->width() > 0 && item->height() > 0) {
+        const QPointF mid = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+        bool shown = QRectF(0, 0, window->width(), window->height()).contains(mid);
+        for (QQuickItem *p = item->parentItem(); shown && p; p = p->parentItem())
+            shown = !p->clip() || p->contains(p->mapFromScene(mid));
+        if (shown) {
+            QQuickItem *hit = topAt(window->contentItem(), mid);
+            if (hit && hit != item && !item->isAncestorOf(hit)) {
+                QObject *over = popupOf(hit);
+                const bool modalOver = over && over != popupOf(item) && over->property("modal").toBool();
+                if (!modalOver)
+                    found->append(QStringLiteral("the button \"%1\" is under %2 \"%3\": a click on it goes there")
+                                      .arg(nameOf(item), QString::fromLatin1(hit->metaObject()->className()), nameOf(over ? over : hit)));
+            }
+        }
+    }
+    for (QQuickItem *c : item->childItems())
+        checkButtons(window, c, found);
+}
+
+// Every tip, where it would show, leaves what it tells of free.
+static void checkTips(QQuickItem *item, QStringList *found)
+{
+    if (!item->isVisible() || item->opacity() <= 0.0)
+        return;
+    for (QObject *o : item->children()) {
+        if (!o->inherits("QQuickToolTip") || !o->property("at").isNull())
+            continue;
+        if (o->metaObject()->indexOfMethod("place()") >= 0)
+            QMetaObject::invokeMethod(o, "place");
+        const QRectF tip(o->property("x").toReal(), o->property("y").toReal(), o->property("implicitWidth").toReal(), o->property("implicitHeight").toReal());
+        if (tip.intersects(QRectF(0, 0, item->width(), item->height())))
+            found->append(QStringLiteral("the tip \"%1\" stands on what it tells of, %2").arg(o->property("text").toString().left(60), nameOf(item)));
+    }
+    for (QQuickItem *c : item->childItems())
+        checkTips(c, found);
+}
+
+QString hoverProblems(QQuickWindow *window)
+{
+    QList<QQuickItem *> parts;
+    std::function<void(QQuickItem *)> collect = [&](QQuickItem *item) {
+        if (!item->isVisible() || item->opacity() <= 0.0)
+            return;
+        for (QObject *o : item->children())
+            if (o->inherits("QQuickToolTip") && item->isEnabled()) {
+                parts << item;
+                break;
+            }
+        for (QQuickItem *c : item->childItems())
+            collect(c);
+    };
+    collect(window->contentItem());
+    QStringList found;
+    for (QQuickItem *part : parts) {
+        QPointF at;
+        if (!pointerReach(part, &at).isEmpty())
+            continue;
+        QTest::mouseMove(window, at.toPoint());
+        QObject *tip = nullptr;
+        QElapsedTimer clock;
+        clock.start();
+        while (!tip && clock.elapsed() < 1500) {
+            QTest::qWait(50);
+            for (QObject *o : part->children())
+                if (o->inherits("QQuickToolTip") && o->property("opened").toBool())
+                    tip = o;
+        }
+        if (!tip)
+            continue; // a tip shown only at times (a part disabled, nothing to say)
+        QQuickItem *hit = topAt(window->contentItem(), at);
+        if (hit != part && !(hit && part->isAncestorOf(hit)))
+            found << QStringLiteral("hovered, \"%1\" is covered by %2: a click there goes to it")
+                         .arg(nameOf(part), hit ? QString::fromLatin1(hit->metaObject()->className()) + QLatin1Char(' ') + nameOf(popupOf(hit) ? popupOf(hit) : hit) : QStringLiteral("nothing"));
+        QTest::mouseMove(window, QPoint(1, 1));
+        QTest::qWait(30);
+    }
+    return found.join(QLatin1Char('\n'));
 }
 
 // The choices (combo boxes) shown, inside dialogs too, depth first.
@@ -197,6 +390,8 @@ QString layoutProblems(QQuickWindow *window)
     QStringList found;
     checkItem(window->contentItem(), QRectF(0, 0, window->width(), window->height()), &found);
     checkChoices(window, &found);
+    checkButtons(window, window->contentItem(), &found);
+    checkTips(window->contentItem(), &found);
     found.removeDuplicates();
     return found.join(QLatin1Char('\n'));
 }
@@ -364,13 +559,17 @@ void QmlApp::shot(const QString &name) const
 
 bool QmlApp::click(QObject *button) const
 {
-    if (!button || !button->property("enabled").toBool() || !button->property("visible").toBool())
+    auto *item = qobject_cast<QQuickItem *>(button);
+    if (!item || !button->property("enabled").toBool() || !button->property("visible").toBool())
         return false;
-    // As a click does: a checkable button changes, then says it was clicked.
-    if (button->property("checkable").toBool())
-        button->setProperty("checked", !button->property("checked").toBool());
-    // A signal invoked so reports failure even when it was sent.
-    QMetaObject::invokeMethod(button, "clicked");
+    QPointF at;
+    const QString why = pointerReach(item, &at);
+    if (!why.isEmpty()) {
+        qWarning().noquote() << QStringLiteral("cannot click \"%1\": %2").arg(nameOf(button), why);
+        return false;
+    }
+    QTest::mouseClick(item->window(), Qt::LeftButton, Qt::NoModifier, at.toPoint());
+    QTest::qWait(10);
     return true;
 }
 

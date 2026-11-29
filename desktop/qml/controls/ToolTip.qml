@@ -3,14 +3,52 @@ import QtQuick.Templates as T
 import Interlinea
 
 // A tip in the text colour on the surface's inverse, after a short wait.
+// It stands above what it tells of, below where there is no room above,
+// beside it where there is none below, and never on it: a tip is a popup,
+// which takes the press under it, so a tip over its button would take
+// the click meant for the button (the layout check of the tests holds
+// every tip to this). at: a point of its parent it tells of, such as the
+// pointer's on a board; without it, the parent as a whole.
 T.ToolTip {
     id: control
+    property var at: null
+    readonly property int gap: 6
     delay: 500
+    margins: 4
     padding: 6
     leftPadding: 8
     rightPadding: 8
     font.family: Theme.font
     font.pixelSize: Theme.tiny
+    // Where it goes: centred over its point, the part of its parent it
+    // tells of left free.
+    function place() {
+        if (!parent) return
+        const px = control.at ? control.at.x : parent.width / 2
+        const top = control.at ? control.at.y - 10 : 0
+        const bottom = control.at ? control.at.y + 18 : parent.height
+        const win = parent.Window.window
+        const sceneTop = parent.mapToItem(null, 0, top).y
+        const sceneBottom = parent.mapToItem(null, 0, bottom).y
+        const roomAbove = sceneTop - implicitHeight - gap >= margins
+        const roomBelow = !win || sceneBottom + gap + implicitHeight <= win.height - margins
+        if (roomAbove || roomBelow) {
+            x = Math.round(px - implicitWidth / 2)
+            y = roomAbove ? top - implicitHeight - gap : bottom + gap
+            return
+        }
+        // Neither: beside it, on the side with room.
+        const left = control.at ? px - 16 : 0
+        const rightEdge = control.at ? px + 16 : parent.width
+        const right = !win || parent.mapToItem(null, rightEdge, 0).x + gap + implicitWidth <= win.width - margins
+        x = right ? rightEdge + gap : left - implicitWidth - gap
+        y = Math.round((top + bottom) / 2 - implicitHeight / 2)
+    }
+    Component.onCompleted: place()
+    onAboutToShow: place()
+    onAtChanged: if (visible) place()
+    onImplicitWidthChanged: if (visible) place()
+    onImplicitHeightChanged: if (visible) place()
     contentItem: Text {
         text: control.text
         color: Theme.dark ? Theme.text : "#ffffff"
