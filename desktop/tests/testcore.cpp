@@ -9,6 +9,7 @@
 #include <QKeyEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
@@ -440,6 +441,10 @@ QmlApp::~QmlApp()
 
 bool QmlApp::start(QString *why)
 {
+    // An error of the app's own QML (a name not found, a call on
+    // something undefined) fails the test it happens in: such an error
+    // stops a button's handler halfway, which a test would not see.
+    QTest::failOnWarning(QRegularExpression(QStringLiteral("^qrc:/qt/qml/Interlinea/.*\\b(ReferenceError|TypeError|RangeError|SyntaxError|URIError|EvalError|Error):")));
     engine.addImageProvider(QStringLiteral("icon"), new IconProvider);
     engine.loadFromModule("Interlinea", "Main");
     if (engine.rootObjects().isEmpty()) {

@@ -12,8 +12,11 @@ takes its notes from its section here.
 - Desktop app: the fields of a new termbase could not be changed in
   their rows: the bin, the name, where a field belongs, its values all
   did nothing. The table's name was also that of a property every row of
-  a table has, which the rows reached instead. A check of the app's QML
-  in CI fails on a name hidden that way.
+  a table has, which the rows reached instead; and the bin's handler went
+  on after the change of fields had made the rows again, its own row
+  gone. The rows leave the work to the table now. A check of the app's
+  QML in CI fails on a name hidden that way, and every desktop test
+  fails on an error of the app's QML, such as a handler stopped halfway.
 - Desktop app: the scroll views kept their style's scroll bars, which
   are there, only not drawn, while there is nothing to scroll, and took
   the clicks along the bottom and right edges (of a text being typed,

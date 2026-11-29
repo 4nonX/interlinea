@@ -10,6 +10,19 @@ ColumnLayout {
     property var inherited: []
     signal changed(var fields)
     spacing: Theme.s2
+    // The rows call these: a change of fields makes the rows again, the
+    // one whose button was pressed too, so the work is done here, where
+    // it goes on when that row is gone.
+    function remove(i) {
+        const next = fields.filter((f, k) => k !== i)
+        fields = next
+        changed(next)
+    }
+    function add() {
+        const next = fields.concat([{ name: "", level: "entry", kind: "text", values: [] }])
+        fields = next
+        changed(next)
+    }
     function set(i, key, value) {
         const next = TermData.copy(fields)
         next[i][key] = value
@@ -64,7 +77,7 @@ ColumnLayout {
                     objectName: "removeField:" + frow.index
                     iconName: "trash"
                     tip: Fmt.fill(qsTr("Remove {field}"), { field: frow.label })
-                    onClicked: { const next = fieldTable.fields.filter((f, k) => k !== frow.index); fieldTable.fields = next; fieldTable.changed(next) }
+                    onClicked: fieldTable.remove(frow.index)
                 }
             }
         }
@@ -73,6 +86,6 @@ ColumnLayout {
         small: true
         iconName: "plus"
         text: qsTr("Add a field")
-        onClicked: { const next = fieldTable.fields.concat([{ name: "", level: "entry", kind: "text", values: [] }]); fieldTable.fields = next; fieldTable.changed(next) }
+        onClicked: fieldTable.add()
     }
 }
