@@ -26,29 +26,33 @@ T.ToolTip {
     rightPadding: 8
     font.family: Theme.font
     font.pixelSize: Theme.tiny
-    // Where it goes: centred over its point, the part of its parent it
-    // tells of left free.
-    function place() {
-        if (!parent) return
+    // Where it goes, in its parent: centred over its point, the part of
+    // its parent it tells of left free. (A closed popup reads 0 for its
+    // x and y, so the tests ask this, not them.)
+    function spot() {
+        const w = implicitWidth, h = implicitHeight
+        if (!parent) return Qt.rect(0, 0, w, h)
+        // The window, as the overlay of the popups spans it.
+        const win = T.Overlay.overlay
         const px = control.at ? control.at.x : parent.width / 2
         const top = control.at ? control.at.y - 10 : 0
         const bottom = control.at ? control.at.y + 18 : parent.height
-        const win = parent.Window.window
         const sceneTop = parent.mapToItem(null, 0, top).y
         const sceneBottom = parent.mapToItem(null, 0, bottom).y
-        const roomAbove = sceneTop - implicitHeight - gap >= margins
-        const roomBelow = !win || sceneBottom + gap + implicitHeight <= win.height - margins
-        if (roomAbove || roomBelow) {
-            x = Math.round(px - implicitWidth / 2)
-            y = roomAbove ? top - implicitHeight - gap : bottom + gap
-            return
-        }
+        const roomAbove = sceneTop - h - gap >= margins
+        const roomBelow = !win || sceneBottom + gap + h <= win.height - margins
+        if (roomAbove || roomBelow)
+            return Qt.rect(Math.round(px - w / 2), roomAbove ? top - h - gap : bottom + gap, w, h)
         // Neither: beside it, on the side with room.
         const left = control.at ? px - 16 : 0
         const rightEdge = control.at ? px + 16 : parent.width
-        const right = !win || parent.mapToItem(null, rightEdge, 0).x + gap + implicitWidth <= win.width - margins
-        x = right ? rightEdge + gap : left - implicitWidth - gap
-        y = Math.round((top + bottom) / 2 - implicitHeight / 2)
+        const right = !win || parent.mapToItem(null, rightEdge, 0).x + gap + w <= win.width - margins
+        return Qt.rect(right ? rightEdge + gap : left - w - gap, Math.round((top + bottom) / 2 - h / 2), w, h)
+    }
+    function place() {
+        const r = spot()
+        x = r.x
+        y = r.y
     }
     Component.onCompleted: place()
     onAboutToShow: place()

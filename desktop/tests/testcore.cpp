@@ -189,6 +189,8 @@ static QString reachNow(QQuickItem *item, QPointF *at)
         return QString();
     if (!hit)
         return QStringLiteral("it takes no press");
+    if (hit->parentItem() && hit->parentItem()->inherits("QQuickOverlay") && !hit->inherits("QQuickPopupItem"))
+        return QStringLiteral("a modal dialog's shade is over it");
     QObject *popup = popupOf(hit);
     return QStringLiteral("%1 \"%2\"%3 is over it").arg(QString::fromLatin1(hit->metaObject()->className()), nameOf(popup ? popup : hit),
                                                         popup ? QStringLiteral(" (a popup)") : QString());
@@ -220,7 +222,10 @@ static void checkButtons(QQuickWindow *window, QQuickItem *item, QStringList *fo
             shown = !p->clip() || p->contains(p->mapFromScene(mid));
         if (shown) {
             QQuickItem *hit = topAt(window->contentItem(), mid);
-            if (hit && hit != item && !item->isAncestorOf(hit)) {
+            // The shade a modal dialog lays over the rest of the window
+            // stands there on purpose.
+            const bool shade = hit && hit->parentItem() && hit->parentItem()->inherits("QQuickOverlay") && !hit->inherits("QQuickPopupItem");
+            if (hit && !shade && hit != item && !item->isAncestorOf(hit)) {
                 QObject *over = popupOf(hit);
                 const bool modalOver = over && over != popupOf(item) && over->property("modal").toBool();
                 if (!modalOver)
@@ -241,9 +246,13 @@ static void checkTips(QQuickItem *item, QStringList *found)
     for (QObject *o : item->children()) {
         if (!o->inherits("QQuickToolTip") || !o->property("at").isNull())
             continue;
-        if (o->metaObject()->indexOfMethod("place()") >= 0)
-            QMetaObject::invokeMethod(o, "place");
-        const QRectF tip(o->property("x").toReal(), o->property("y").toReal(), o->property("implicitWidth").toReal(), o->property("implicitHeight").toReal());
+        // Where it will stand when it opens (a closed popup reads 0 for x and y).
+        QVariant spot;
+        if (o->metaObject()->indexOfMethod("spot()") < 0 || !QMetaObject::invokeMethod(o, "spot", Q_RETURN_ARG(QVariant, spot))) {
+            found->append(QStringLiteral("the tip \"%1\" is not the app's ToolTip, which keeps to its place").arg(o->property("text").toString().left(60)));
+            continue;
+        }
+        const QRectF tip = spot.toRectF();
         // As big as its text, or as wide as it may be with its text wrapped.
         auto *text = o->property("contentItem").value<QQuickItem *>();
         const qreal pads = o->property("leftPadding").toReal() + o->property("rightPadding").toReal();

@@ -231,8 +231,9 @@ export async function start({ teamServer = false } = {}) {
       if (!el) return { why: "not found" };
       if (el.disabled) return { why: "disabled" };
       el.scrollIntoView({ block: "center", inline: "center" });
-      const r = el.getBoundingClientRect();
-      if (!r.width || !r.height) return { why: "not shown" };
+      // A link that wraps has a box per line: its first line is pressed.
+      const r = [...el.getClientRects()].find((b) => b.width && b.height);
+      if (!r) return { why: "not shown" };
       const x = r.left + r.width / 2, y = r.top + r.height / 2;
       const hit = document.elementFromPoint(x, y);
       const mine = hit && (hit === el || el.contains(hit) || (el.labels && [...el.labels].some((l) => l.contains(hit))));
