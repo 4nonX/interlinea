@@ -167,6 +167,10 @@ private slots:
         QVERIFY(app.click(bin));
         QTRY_COMPARE(dlg->property("fieldDrafts").toList().size(), before - 1);
         QVERIFY(!names().contains(first));
+        // A field is renamed in its row (its other parts set it the same way).
+        QVERIFY(app.type(app.find(dlg, QStringLiteral("fieldName:0")), QStringLiteral("Rechtsgebiet")));
+        QTest::keyClick(app.window, Qt::Key_Tab);
+        QTRY_COMPARE(dlg->property("fieldDrafts").toList().value(0).toMap().value("name").toString(), QStringLiteral("Rechtsgebiet"));
         const QString covered = hoverProblems(app.window);
         QVERIFY2(covered.isEmpty(), qPrintable(covered));
         app.call(dlg, "close");

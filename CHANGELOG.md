@@ -9,6 +9,17 @@ takes its notes from its section here.
 
 ### Fixed
 
+- Desktop app: the fields of a new termbase could not be changed in
+  their rows: the bin, the name, where a field belongs, its values all
+  did nothing. The table's name was also that of a property every row of
+  a table has, which the rows reached instead. A check of the app's QML
+  in CI fails on a name hidden that way.
+- Desktop app: the scroll views kept their style's scroll bars, which
+  are there, only not drawn, while there is nothing to scroll, and took
+  the clicks along the bottom and right edges (of a text being typed,
+  of a dialog's last line). Every scroll view uses the app's bars, which
+  are not there until needed; the QML check fails on one that does not.
+
 - Desktop app: a button with a tip (the bin of a field, the sidebar's
   pages, the icons of a termbase and others) did nothing once the
   pointer had rested on it: the tip opened over the button and took the

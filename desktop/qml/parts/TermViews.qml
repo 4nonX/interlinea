@@ -12,6 +12,7 @@ B.ScrollView {
     clip: true
     contentWidth: availableWidth
     B.ScrollBar.vertical: ScrollBar { parent: views; x: views.width - width; height: views.height }
+    B.ScrollBar.horizontal: ScrollBar { policy: B.ScrollBar.AlwaysOff }
 
     function said(e) {
         return TermData.languages(e).map(l => ({ l: l, ts: TermData.terms(e, l).map(t => t.text) })).filter(x => x.ts.length)

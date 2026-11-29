@@ -16,7 +16,7 @@ B.ScrollView {
     property alias gap: column.spacing
     clip: true
     contentWidth: availableWidth
-    B.ScrollBar.horizontal.policy: B.ScrollBar.AlwaysOff
+    B.ScrollBar.horizontal: ScrollBar { policy: B.ScrollBar.AlwaysOff }
     B.ScrollBar.vertical: ScrollBar {
         parent: page
         x: page.width - width

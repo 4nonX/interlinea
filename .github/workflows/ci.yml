@@ -42,6 +42,9 @@ jobs:
       - name: every string of the interface is translated
         if: runner.os == 'Linux'
         run: go run ./i18n/gen -check
+      - name: "the desktop app's QML has no part named like a row's property and no style scroll bars"
+        if: runner.os == 'Linux'
+        run: python3 desktop/tests/qml-checks.py
       - name: test
         run: go test ./...
       - name: race

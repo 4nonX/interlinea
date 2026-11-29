@@ -19,6 +19,10 @@ B.ScrollView {
     clip: true
     Accessible.role: Accessible.EditableText
     Accessible.name: plainText
+    // The app's own bars: a style's own are there (only not drawn) while
+    // there is nothing to scroll, and take the clicks at the edges.
+    B.ScrollBar.vertical: ScrollBar { parent: view; x: view.width - width; height: view.height }
+    B.ScrollBar.horizontal: ScrollBar { policy: B.ScrollBar.AlwaysOff }
 
     TextEdit {
         id: edit

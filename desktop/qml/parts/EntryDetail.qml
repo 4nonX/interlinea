@@ -113,6 +113,7 @@ Rectangle {
             clip: true
             contentWidth: availableWidth
             B.ScrollBar.vertical: ScrollBar { parent: scroll; x: scroll.width - width; height: scroll.height }
+            B.ScrollBar.horizontal: ScrollBar { policy: B.ScrollBar.AlwaysOff }
             ColumnLayout {
                 width: scroll.availableWidth - 2 * Theme.s4
                 x: Theme.s4

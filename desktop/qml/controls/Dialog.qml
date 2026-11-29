@@ -48,6 +48,7 @@ T.Dialog {
         contentWidth: availableWidth
         implicitHeight: body.implicitHeight
         B.ScrollBar.vertical: ScrollBar { parent: scroll; x: scroll.width - width + 12; height: scroll.height }
+        B.ScrollBar.horizontal: ScrollBar { policy: B.ScrollBar.AlwaysOff }
         ColumnLayout {
             id: body
             width: scroll.availableWidth

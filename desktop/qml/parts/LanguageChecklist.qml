@@ -63,6 +63,7 @@ ColumnLayout {
             clip: true
             contentWidth: availableWidth
             B.ScrollBar.vertical: ScrollBar { parent: scroll; x: scroll.width - width + 6; height: scroll.height }
+            B.ScrollBar.horizontal: ScrollBar { policy: B.ScrollBar.AlwaysOff }
             Flow {
                 width: scroll.availableWidth
                 spacing: Theme.s1
