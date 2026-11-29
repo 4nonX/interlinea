@@ -109,9 +109,12 @@ Rectangle {
                 spacing: Theme.s2
                 ComboBox {
                     id: model
+                    objectName: "model"
                     Layout.fillWidth: true
                     editable: true
                     model: form.models
+                    placeholder: qsTr("The model's name")
+                    emptyText: qsTr("No models listed yet. Type the model's name, or list the models the key may use.")
                 }
                 Button {
                     small: true

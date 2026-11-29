@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QKeyEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -99,6 +100,85 @@ static void checkItem(QQuickItem *item, const QRectF &clip, QStringList *found)
         checkItem(c, within, found);
 }
 
+// The choices (combo boxes) shown, inside dialogs too, depth first.
+static void collectChoices(QQuickItem *item, QList<QQuickItem *> *out)
+{
+    if (!item->isVisible() || item->opacity() <= 0.0)
+        return;
+    if (item->inherits("QQuickComboBox")) {
+        out->append(item);
+        return;
+    }
+    for (QQuickItem *c : item->childItems())
+        collectChoices(c, out);
+}
+
+static bool waitOpened(QObject *popup, bool opened)
+{
+    QElapsedTimer clock;
+    clock.start();
+    while (popup->property("opened").toBool() != opened && clock.elapsed() < 3000)
+        QTest::qWait(20);
+    return popup->property("opened").toBool() == opened;
+}
+
+// Each choice shown is opened: its list must show its rows with their
+// text, or say that it has none, never open blank; an editable one must
+// take typing.
+static void checkChoices(QQuickWindow *window, QStringList *found)
+{
+    QList<QQuickItem *> boxes;
+    collectChoices(window->contentItem(), &boxes);
+    for (QQuickItem *box : boxes) {
+        if (!box->isEnabled() || box->width() <= 0)
+            continue;
+        const QString name = !box->objectName().isEmpty() ? box->objectName()
+            : !box->property("displayText").toString().isEmpty() ? box->property("displayText").toString()
+                                                                 : box->property("placeholder").toString();
+        if (box->property("editable").toBool()) {
+            auto *input = box->property("contentItem").value<QQuickItem *>();
+            if (!input || !input->inherits("QQuickTextInput") || input->property("readOnly").toBool())
+                found->append(QStringLiteral("an editable choice takes no typing: \"%1\"").arg(name));
+        }
+        auto *popup = box->property("popup").value<QObject *>();
+        if (!popup || popup->property("opened").toBool())
+            continue;
+        QMetaObject::invokeMethod(popup, "open");
+        if (!waitOpened(popup, true)) {
+            found->append(QStringLiteral("a choice does not open: \"%1\"").arg(name));
+            continue;
+        }
+        QTest::qWait(60);
+        const int count = box->property("count").toInt();
+        auto *list = popup->property("contentItem").value<QQuickItem *>();
+        auto *rows = list ? list->property("contentItem").value<QQuickItem *>() : nullptr;
+        QStringList shown;
+        bool empty = false;
+        if (rows) {
+            for (QQuickItem *row : rows->childItems()) {
+                if (!row->isVisible())
+                    continue;
+                if (row->inherits("QQuickItemDelegate")) {
+                    const QString text = row->property("contentItem").value<QObject *>()->property("text").toString();
+                    QString want;
+                    QMetaObject::invokeMethod(box, "textAt", Q_RETURN_ARG(QString, want), Q_ARG(int, row->property("index").toInt()));
+                    if (text != want)
+                        found->append(QStringLiteral("a row of the choice \"%1\" shows \"%2\" for \"%3\"").arg(name, text, want));
+                    shown << text;
+                } else if (row->objectName() == QLatin1String("emptyChoices") && !row->property("text").toString().isEmpty() && row->height() > 8)
+                    empty = true;
+            }
+        }
+        const qreal high = popup->property("height").toReal();
+        if (count > 0 && shown.isEmpty())
+            found->append(QStringLiteral("the choice \"%1\" opens without its %2 rows (%3 high)").arg(name).arg(count).arg(high));
+        else if (count == 0 && !empty)
+            found->append(QStringLiteral("the choice \"%1\" opens blank: nothing to choose, and it does not say so (%2 high)").arg(name).arg(high));
+        QMetaObject::invokeMethod(popup, "close");
+        waitOpened(popup, false);
+    }
+}
+
 QString layoutProblems(QQuickWindow *window)
 {
     // A size asked for may be refused by the system (larger than the
@@ -116,6 +196,7 @@ QString layoutProblems(QQuickWindow *window)
     QTest::qWait(200);
     QStringList found;
     checkItem(window->contentItem(), QRectF(0, 0, window->width(), window->height()), &found);
+    checkChoices(window, &found);
     found.removeDuplicates();
     return found.join(QLatin1Char('\n'));
 }

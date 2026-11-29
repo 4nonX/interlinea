@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
 #include <QStandardPaths>
@@ -108,6 +109,27 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(app.notice(), QStringLiteral("Added the service DeepL"), 10000);
         QVERIFY(!QJsonDocument(waitFor(app.api()->get(QStringLiteral("/api/providers"))).array()).toJson().contains("dk:fx"));
 
+        // One that needs a model: none is listed before the key is asked,
+        // so the list says so, and the model's name is typed.
+        QTRY_VERIFY_WITH_TIMEOUT(app.clickable(QStringLiteral("addProvider:") + here), 10000);
+        QVERIFY(app.click(QStringLiteral("addProvider:") + here));
+        form = app.find(QStringLiteral("providerForm"));
+        QTRY_VERIFY_WITH_TIMEOUT(form->property("kinds").toList().size() >= 5, 10000);
+        form->setProperty("service", QStringLiteral("anthropic"));
+        QObject *model = app.find(form, QStringLiteral("model"));
+        QTRY_VERIFY(model && qobject_cast<QQuickItem *>(model)->isVisible());
+        QCOMPARE(model->property("count").toInt(), 0);
+        QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window)));
+        save = app.find(form, QStringLiteral("save"));
+        QVERIFY(app.type(app.find(form, QStringLiteral("key")), QStringLiteral("sk-ant-test")));
+        QVERIFY(!save->property("enabled").toBool());
+        QVERIFY(app.type(model->property("contentItem").value<QObject *>(), QStringLiteral("claude-sonnet-5-5")));
+        QTRY_COMPARE(model->property("editText").toString(), QStringLiteral("claude-sonnet-5-5"));
+        QTRY_VERIFY(save->property("enabled").toBool());
+        QVERIFY(app.click(save));
+        QTRY_COMPARE_WITH_TIMEOUT(app.notice(), QStringLiteral("Added the service Anthropic (Claude)"), 10000);
+        QVERIFY(QJsonDocument(waitFor(app.api()->get(QStringLiteral("/api/providers"))).array()).toJson().contains("claude-sonnet-5-5"));
+
         // One of its own, signed with a header.
         QTRY_VERIFY_WITH_TIMEOUT(app.clickable(QStringLiteral("addProvider:") + here), 10000);
         QVERIFY(app.click(QStringLiteral("addProvider:") + here));
@@ -119,7 +141,7 @@ private slots:
         QVERIFY(app.click(app.find(form, QStringLiteral("save"))));
         QTRY_COMPARE_WITH_TIMEOUT(app.notice(), QStringLiteral("Added the service Echo"), 10000);
         const QJsonArray listed = waitFor(app.api()->get(QStringLiteral("/api/providers"))).array();
-        QCOMPARE(listed.size(), 2);
+        QCOMPARE(listed.size(), 3);
         QVERIFY(!QJsonDocument(listed).toJson().contains("k1"));
 
         // A grammar service.

@@ -3,9 +3,15 @@ import QtQuick.Templates as T
 import Interlinea
 
 // The web's select: 32 px, a border, the chevron at the right, the list
-// in a popup with the panel's shadow.
+// in a popup with the panel's shadow. An editable one is typed into, with
+// placeholder shown while it is empty; a list with nothing in it says so
+// (emptyText) where it would open blank.
 T.ComboBox {
     id: control
+    property string placeholder: ""
+    property string emptyText: qsTr("Nothing to choose from yet.")
+    // The text as typed into an editable one, at each change.
+    signal textEdited(string text)
     implicitWidth: 240
     implicitHeight: Theme.controlHeight
     leftPadding: Theme.s2 + 2
@@ -50,12 +56,43 @@ T.ComboBox {
         size: 14
     }
 
-    contentItem: Text {
-        text: control.displayText
+    // The combo box reads what is typed from its content when it is a text
+    // input, so that is what it is; not editable, it shows the choice,
+    // cut short with an ellipsis, over an input left empty.
+    contentItem: T.TextField {
+        leftPadding: 0
+        rightPadding: 0
+        text: control.editable ? control.editText : ""
+        enabled: control.editable
+        readOnly: !control.editable
+        autoScroll: control.editable
+        selectByMouse: control.editable
         color: Theme.text
+        selectionColor: Theme.accentWeak
+        selectedTextColor: Theme.text
         font: control.font
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+        inputMethodHints: control.inputMethodHints
+        validator: control.validator
+        onTextEdited: control.textEdited(text)
+        Text {
+            anchors.fill: parent
+            visible: !control.editable
+            text: control.displayText
+            color: Theme.text
+            font: control.font
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        Text {
+            anchors.fill: parent
+            visible: control.editable && !parent.length && control.placeholder !== ""
+            text: control.placeholder
+            color: Theme.text3
+            font: control.font
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
     }
 
     background: Rectangle {
@@ -75,8 +112,26 @@ T.ComboBox {
             implicitHeight: contentHeight
             model: control.delegateModel
             currentIndex: control.highlightedIndex
+            footer: control.count === 0 ? emptyRow : null
             T.ScrollBar.vertical: ScrollBar {}
         }
         background: PopupSurface {}
+    }
+
+    Component {
+        id: emptyRow
+        Text {
+            width: ListView.view ? ListView.view.width : implicitWidth
+            leftPadding: Theme.s2 + 2
+            rightPadding: Theme.s2
+            topPadding: 7
+            bottomPadding: 7
+            objectName: "emptyChoices"
+            text: control.emptyText
+            color: Theme.text2
+            font.family: Theme.font
+            font.pixelSize: Theme.body
+            wrapMode: Text.Wrap
+        }
     }
 }

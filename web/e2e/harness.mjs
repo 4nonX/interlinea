@@ -354,6 +354,10 @@ export async function start({ teamServer = false } = {}) {
   await send("Runtime.enable");
   await send("Page.enable");
   await send("Log.enable");
+  // In every page of every test: a choice shown with nothing to choose
+  // (a select without options, a list box without options) that stays
+  // so is an error, which fails the test as any console error does.
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: EMPTY_CHOICES });
   await send("Page.setDownloadBehavior", {
     behavior: "allow",
     downloadPath: downloads,
@@ -393,6 +397,33 @@ export async function start({ teamServer = false } = {}) {
     finish,
   };
 }
+
+// Watches the page for choices shown with nothing in them: a select
+// without options, a list box without options. One still so after a
+// moment (lists loaded as the page opens fill in by then) is reported
+// once, as a console error naming it.
+const EMPTY_CHOICES = `(() => {
+  const seen = new Map();
+  const told = new WeakSet();
+  const shown = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length) && getComputedStyle(el).visibility !== "hidden";
+  const named = (el) => el.getAttribute("aria-label") || (el.id && document.querySelector('label[for="' + el.id + '"]')?.textContent) || el.closest("label")?.textContent || el.id || el.name || el.className || el.tagName;
+  const empty = () => [
+    ...[...document.querySelectorAll("select")].filter((el) => !el.disabled && el.options.length === 0),
+    ...[...document.querySelectorAll('[role="listbox"]')].filter((el) => !el.querySelector('[role="option"]')),
+  ].filter(shown);
+  setInterval(() => {
+    const now = Date.now();
+    const current = empty();
+    for (const el of [...seen.keys()]) if (!current.includes(el)) seen.delete(el);
+    for (const el of current) {
+      if (!seen.has(el)) seen.set(el, now);
+      else if (now - seen.get(el) > 1500 && !told.has(el)) {
+        told.add(el);
+        console.error("a choice is shown with nothing to choose: " + String(named(el)).trim().slice(0, 80));
+      }
+    }
+  }, 250);
+})();`;
 
 /** Runs a test function with a fresh browser and reports its result. */
 export async function run(name, fn, opts) {

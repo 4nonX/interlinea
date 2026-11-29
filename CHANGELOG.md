@@ -9,6 +9,15 @@ takes its notes from its section here.
 
 ### Fixed
 
+- Desktop app: a choice one can also type into took no typing, and the
+  model of a translation service (Anthropic, OpenAI) could only be one
+  listed with the key first: the field stayed empty, and the service
+  could not be added. Such choices are typed into now, with a hint
+  while empty, and a list with nothing in it says so where it opened
+  blank. The tests open every choice they show, in the desktop app and
+  in the browser client, and fail on one that opens blank, shows rows
+  without their text or takes no typing.
+
 - Desktop app: Help, About Interlinea seemed to do nothing: it went to
   the settings, whose part about Interlinea is at the bottom, out of
   sight. It opens a window of its own, with the version of the app and

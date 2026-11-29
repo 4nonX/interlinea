@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Templates as T
 import Interlinea
 
 // A choice of language: the common ones by name, and any other typed as a
@@ -7,7 +6,7 @@ import Interlinea
 ComboBox {
     id: box
     property string language: ""
-    property string placeholder: qsTr("Choose the language")
+    placeholder: qsTr("Choose the language")
     editable: true
     model: Backend.commonLanguages()
     textRole: "label"
@@ -35,23 +34,5 @@ ComboBox {
         const hit = model.find(l => l.label === t)
         language = hit ? hit.code : Backend.normalizeLanguage(t)
     }
-    contentItem: T.TextField {
-        leftPadding: 0
-        text: box.editText
-        onTextEdited: box.typed(text)
-        color: Theme.text
-        font: box.font
-        verticalAlignment: Text.AlignVCenter
-        selectByMouse: true
-        placeholderText: box.placeholder
-        placeholderTextColor: Theme.text3
-        Text {
-            anchors.fill: parent
-            verticalAlignment: Text.AlignVCenter
-            text: parent.placeholderText
-            color: Theme.text3
-            font: parent.font
-            visible: !parent.length
-        }
-    }
+    onTextEdited: text => typed(text)
 }
