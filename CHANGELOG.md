@@ -24,7 +24,6 @@ takes its notes from its section here.
   the clicks along the bottom and right edges (of a text being typed,
   of a dialog's last line). Every scroll view uses the app's bars, which
   are not there until needed; the QML check fails on one that does not.
-
 - Desktop app: a button with a tip (the bin of a field, the sidebar's
   pages, the icons of a termbase and others) did nothing once the
   pointer had rested on it: the tip opened over the button and took the
