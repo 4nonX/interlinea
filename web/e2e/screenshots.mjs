@@ -162,6 +162,8 @@ async function sitePictures() {
   await waitFor("!!document.querySelector('.seg.is-active .term-hit')", 20000);
   await sleep(1500);
   await cut(site("editor.webp"), `(() => { const r = document.querySelector(".editor").getBoundingClientRect(); return { x: r.left, y: 0, width: Math.round(r.width), height: 700 }; })()`, "editor");
+  // The front page's first picture: the whole app, as its window shows it.
+  await cut(site("hero.webp"), "({ x: 0, y: 0, width: innerWidth, height: innerHeight })", "the whole app");
 
   await open("/terminology", { reload: false, wait: 500 });
   await waitFor("document.querySelector('main')?.innerText.length > 200", 15000);
