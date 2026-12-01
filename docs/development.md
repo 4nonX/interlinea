@@ -259,21 +259,27 @@ takes longer than ten seconds counts as failing too.
 
 ## Screenshots
 
-The screenshots in `docs/screenshots` are taken from the builds, so they
-can be taken again after a change:
+The screenshots in `docs/screenshots` and the pictures of the website's
+front page (`site/public/shots`) are taken from the builds, so they can
+be taken again after a change:
 
-- the browser client's (`editor.png`, `terminology.png`,
-  `glossary-export.png`, `merge-review.png`, `termbase-fields.png`,
-  `projects.png`, `memories.png`): `cd web && npm run build && npm run screenshots`, on
-  the sample project;
+- `cd web && npm run build && npm run screenshots`, on the sample
+  project, takes the browser client's for the docs (`editor.png`,
+  `terminology.png`, `glossary-export.png`, `merge-review.png`,
+  `termbase-fields.png`, `projects.png`, `memories.png`), the aligning
+  of a document (`align-documents.png`), the front page's eight, and the
+  glossary's: the first page of the sample glossary of `term/glossary`,
+  drawn with `pdftoppm` at 220 dots an inch (`glossary-page.png`, its
+  top framed for the README in `glossary-page-top.png`, and the front
+  page's). It needs Go and poppler-utils for the glossary;
 - the desktop app's (`desktop-*.png`): the desktop tests save every page
   they reach to `INTERLINEA_SCREENSHOTS=<folder>`, with
   `INTERLINEA_THEME=dark` for the dark variant;
-- the glossary page (`glossary-page.png`):
-  `INTERLINEA_GLOSSARY_OUT=<folder> go test -run TestSamplePages ./term/glossary`
-  writes sample glossaries, and `pdftoppm -r 110 -png -f 1 -l 1` makes
-  the picture of the first page;
-- the two the README sets side by side are cut from these:
-  `convert glossary-export.png -crop 920x726+255+87 +repage -bordercolor '#d0d7de' -border 1 glossary-dialog.png`
-  and
-  `convert glossary-page.png -crop 910x655+0+0 +repage -bordercolor '#d0d7de' -border 1 glossary-page-top.png`.
+- the README's dialog beside the glossary is cut from the export:
+  `convert glossary-export.png -crop 920x726+255+87 +repage -bordercolor '#d0d7de' -border 1 glossary-dialog.png`.
+
+Pictures the website shows are taken at twice the pixels they are drawn
+with, so they are sharp on screens of twice the pixels (most laptops and
+phones). The site's build checks it: `node scripts/check-images.mjs dist`
+opens every page in Chrome and fails on a picture with fewer than twice
+the pixels across that it is drawn wide.

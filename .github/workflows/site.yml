@@ -66,6 +66,9 @@ jobs:
       - name: links on the built site
         working-directory: site
         run: node scripts/check-links.mjs dist
+      - name: pictures sharp on screens of twice the pixels
+        working-directory: site
+        run: node scripts/check-images.mjs dist
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/dist

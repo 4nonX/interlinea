@@ -140,7 +140,7 @@ document's order (Alt+Up and Alt+Down do the same, and Shift+click on the
 handles marks several to move together): the sentences are paired again
 in the new order, around the pairs already confirmed.
 
-![Aligning a document with its translation](screenshots/desktop-align.png)
+![Aligning a document with its translation](screenshots/align-documents.png)
 
 ## Terminology
 

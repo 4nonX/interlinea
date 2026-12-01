@@ -59,7 +59,7 @@ program needed.
 searched with concordance, and made from documents translated before by
 aligning them with their translations.
 
-![Aligning a document with its translation](docs/screenshots/desktop-align.png)
+![Aligning a document with its translation](docs/screenshots/align-documents.png)
 
 **Work as a team.** A team server keeps the termbases everyone translates
 with, the review of new terms, projects and memories in one place. People
