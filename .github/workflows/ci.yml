@@ -152,7 +152,8 @@ jobs:
           go-version-file: go.mod
       - name: system libraries
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libsecret-1-dev ninja-build
+        # gdb: a test that crashes prints where, through Qt's test library.
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libsecret-1-dev ninja-build gdb
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'

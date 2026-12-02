@@ -1,0 +1,64 @@
+name: stress
+
+# Runs desktop tests many times in a row, built with AddressSanitizer and
+# debug information, to catch a failure that comes only now and then. A
+# crash prints where it happened (the sanitizer's report, with the lines
+# of the code). Started by hand only:
+#   gh workflow run stress.yml -f tests='memories_150|memories' -f rounds=25
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: ctest names, as a regular expression
+        required: true
+        default: 'memories_150|memories'
+      rounds:
+        description: how many times each runner runs them
+        required: true
+        default: '25'
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: system libraries
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libsecret-1-dev ninja-build gdb
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          cache: true
+      - name: configure
+        run: >
+          cmake -S desktop -B build/desktop -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          "-DCMAKE_CXX_FLAGS=-fsanitize=address -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address
+      - name: build
+        run: cmake --build build/desktop --config RelWithDebInfo --parallel 4
+      - name: the tests, many times
+        shell: bash
+        env:
+          ASAN_OPTIONS: detect_leaks=0:handle_segv=1:symbolize=1
+          TESTS: ${{ inputs.tests }}
+          ROUNDS: ${{ inputs.rounds }}
+        run: |
+          cd build/desktop
+          for i in $(seq 1 "$ROUNDS"); do
+            if ! ctest -C RelWithDebInfo -R "^($TESTS)\$" --output-on-failure > out.txt 2>&1; then
+              echo "== failed in round $i"
+              grep -v "^PASS" out.txt | head -300
+              exit 1
+            fi
+            echo "round $i passed"
+          done
