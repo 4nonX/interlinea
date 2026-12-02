@@ -320,7 +320,7 @@ func render(c content.Content, tags tagTable) (string, error) {
 	var stack []string
 	for _, r := range c {
 		if !r.IsTag() {
-			b.WriteString(xmlraw.EscapeText(r.Text))
+			b.WriteString(xmlraw.EscapeTextRefs(r.Text))
 			continue
 		}
 		native := r.Tag.Native

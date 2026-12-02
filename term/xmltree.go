@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"strings"
+
+	"github.com/4nonX/interlinea/internal/xmlraw"
 )
 
 // xnode is a generic XML element; files are read one entry at a time.
@@ -86,7 +88,7 @@ func (n *xnode) child(local string) *xnode {
 // full, while streaming through the document. It returns the local name
 // of the root element.
 func eachElement(data []byte, names map[string]bool, fn func(*xnode) error) (string, error) {
-	d := xml.NewDecoder(bytes.NewReader(repairAmpersands(ToUTF8(data))))
+	d := xml.NewDecoder(bytes.NewReader(xmlraw.ControlRefsToText(repairAmpersands(ToUTF8(data)))))
 	d.CharsetReader = xmlCharset
 	// Glossary tools write &nbsp; and the like without declaring them.
 	d.Entity = xml.HTMLEntity

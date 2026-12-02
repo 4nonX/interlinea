@@ -298,11 +298,28 @@ made them: they are not split or joined.
 
 ### Trados project packages
 
-A return package holds the package's project file with
-`PackageType="ReturnPackage"` (every other byte as it was, so Trados
-matches it to its project) and the package's SDLXLIFF files, the
-translated ones replaced; memories, termbases and settings are not sent
-back.
+A return package is made the way Trados makes one, compared with a
+return package Trados made from its own project package: the package's
+project file with `PackageType="ReturnPackage"`, a new `PackageGuid`, the
+time it was made, and the size and time stamp of each translated file's
+version (every other byte as it was, so Trados matches it to its
+project), and the package's SDLXLIFF files, the translated ones
+replaced. Memories, termbases, reports and settings are not sent back.
+Packages of Trados Studio 2015 and older, whose entries are named with
+backslashes (`de-DE\Vertrag.docx.sdlxliff`), are read and returned with
+their entries named as they were. The project's name is the one Trados
+shows, not the package file's.
+
+Trados writes some characters XML does not allow as character references
+(`&#x1E;` for Word's non-breaking hyphen, `&#x1F;` for its optional
+hyphen). Bilingual files (SDLXLIFF and the other XLIFF files) are read
+with them and written back the same way. In memories and termbases (TMX,
+TBX, MultiTerm XML) they become the hyphens Unicode has for them, U+2011
+and the soft hyphen; other such characters are left out.
+
+Tested with project packages Trados Studio made from 2015 to 2022 and a
+return package Trados made (internal/realworld); a return package of
+Interlinea's has not been opened in Trados itself.
 
 ### memoQ handoff packages
 
@@ -314,6 +331,7 @@ XLIFF and DeliveryPackageInfo.xml, made from the handoff's
 HandoffPackageInfo.xml the way delivery packages are put together by
 hand: the HandoffPackageInfo element named HandoffDeliveryPackageInfo,
 its UserName named User. memoQ publishes no description of these files,
+no handoff or delivery package memoQ made could be found to test with,
 and the delivery package has not been tried against memoQ: if memoQ
 does not take it, save the documents one by one (Save XLIFF) and bring
 them in with memoQ's import of bilingual files, which is documented.

@@ -16,8 +16,10 @@ import (
 	"testing"
 	"unicode/utf16"
 
+	"github.com/4nonX/interlinea/content"
 	"github.com/4nonX/interlinea/filter"
 	"github.com/4nonX/interlinea/filter/mqpackage"
+	"github.com/4nonX/interlinea/filter/sdlpackage"
 	"github.com/4nonX/interlinea/filter/xliff"
 	"github.com/4nonX/interlinea/term"
 	"github.com/4nonX/interlinea/tm"
@@ -55,6 +57,14 @@ var bilingual = map[string]translatable{
 	"memoq/xliffkit-split.mqxliff":               {"mqxliff", "en", "ja", 33, 0},
 	"memoq/xliffkit-translated.mqxliff":          {"mqxliff", "en", "ja", 33, 0},
 	"phrase/xlfql-ja-en.mxliff":                  {"mxliff", "ja-jp", "en-us", 3, 0},
+	"trados/filkin-bees.txt.sdlxliff":            {"sdlxliff", "en-GB", "fr-FR", 17, 0},
+	"trados/filkin-dogs.txt.sdlxliff":            {"sdlxliff", "en-GB", "es-ES", 17, 0},
+	"trados/portage-unknown-segments.sdlxliff":   {"sdlxliff", "en-CA", "fr-CA", 39, 0},
+	"memoq/bbio-locked.mqxliff":                  {"mqxliff", "en-us", "de", 2, 0},
+	"memoq/mt-quality-review-mt.mqxliff":         {"mqxliff", "en", "ja", 51, 0},
+	"memoq/mqxliff-viewer-status.xlsx.mqxliff":   {"mqxliff", "en", "ja", 6, 0},
+	"memoq/trans-aio.mqxliff":                    {"mqxliff", "en", "de", 199, 0},
+	"memoq/tm2tb-en-es.mqxliff":                  {"mqxliff", "en", "es", 12, 0},
 }
 
 // outside masks what a translation may change in an XLIFF file: targets,
@@ -510,4 +520,148 @@ func decodeUTF16(b []byte) (string, error) {
 		u[i] = uint16(b[2+2*i]) | uint16(b[3+2*i])<<8
 	}
 	return string(utf16.Decode(u)), nil
+}
+
+// Trados writes Word's non-breaking hyphen as &#x1E;, a reference XML 1.0
+// does not allow: the file is read all the same, the hyphen is in the
+// segment, and a translation with it is written the way Trados writes it.
+func TestControlCharacterReferences(t *testing.T) {
+	doc := read(t, "trados/portage-unknown-segments.sdlxliff")
+	ex, err := xliff.Extract(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	for _, u := range ex.Units {
+		if u.Source.Plain() == "non\x1ebreaking hyphen" {
+			id = u.ID
+		}
+	}
+	if id == "" {
+		t.Fatal("no segment holds the non-breaking hyphen")
+	}
+	out, err := xliff.Merge(doc, map[string]xliff.Update{id: {Target: content.Text("trait d\x1eunion insécable"), State: filter.StateTranslated}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out, []byte("trait d&#x1E;union insécable")) {
+		t.Fatal("the hyphen is not written as Trados writes it")
+	}
+	again, err := xliff.Extract(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range again.Units {
+		if u.ID == id && u.Target.Plain() != "trait d\x1eunion insécable" {
+			t.Fatalf("read back: %q", u.Target.Plain())
+		}
+	}
+}
+
+// tradosPackages are project packages Trados Studio made (2015 to 2022),
+// with what Open finds in them.
+var tradosPackages = []struct {
+	file, name, source string
+	targets            []string
+	files              int // target files
+}{
+	{"trados/groupsharekit-2015.sdlppx", "Project 17", "en-US", []string{"de-DE", "en-GB"}, 2},
+	{"trados/okapi-ts2017.sdlppx", "Project 1", "en-US", []string{"fr-CA", "pl-PL"}, 2},
+	{"trados/okapi-test-packages.sdlppx", "test-packages", "en-US", []string{"zh-x-hmn-SDL"}, 2},
+	{"trados/groupsharekit-2022.sdlppx", "ProjectPackage_1", "en-US", []string{"de-de", "fr-FR"}, 4},
+}
+
+// TestTradosPackages opens each project package, translates every segment
+// of its target files that can take one and makes the return package: it
+// opens as a return package with the translations in it, and holds the
+// same files as the return package Trados made from the same project
+// package.
+func TestTradosPackages(t *testing.T) {
+	for _, want := range tradosPackages {
+		t.Run(want.file, func(t *testing.T) {
+			data := read(t, want.file)
+			p, err := sdlpackage.Open(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if p.Type != "ProjectPackage" || p.Name != want.name || p.SourceLang != want.source || strings.Join(p.TargetLangs, ",") != strings.Join(want.targets, ",") {
+				t.Fatalf("package: %+v", p)
+			}
+			translated := map[string][]byte{}
+			wantTargets := map[string]map[string]content.Content{}
+			for _, f := range p.Files {
+				if !f.Target {
+					continue
+				}
+				doc, err := sdlpackage.Read(data, f.Path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				ex, err := xliff.Extract(doc)
+				if err != nil {
+					t.Fatalf("%s: %v", f.Path, err)
+				}
+				up := map[string]xliff.Update{}
+				wantTargets[f.Path] = map[string]content.Content{}
+				for _, u := range ex.Units {
+					if !u.Locked {
+						tgt := u.Source.Clone().Append(" (übersetzt)")
+						up[u.ID] = xliff.Update{Target: tgt, State: filter.StateTranslated}
+						wantTargets[f.Path][u.ID] = tgt
+					}
+				}
+				out, err := xliff.Merge(doc, up)
+				if err != nil {
+					t.Fatalf("%s: %v", f.Path, err)
+				}
+				translated[f.Path] = out
+			}
+			if len(translated) != want.files {
+				t.Fatalf("%d target files, want %d", len(translated), want.files)
+			}
+			rpx, err := sdlpackage.Return(data, translated)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rp, err := sdlpackage.Open(rpx)
+			if err != nil || rp.Type != "ReturnPackage" || rp.Name != p.Name || rp.Guid == p.Guid || rp.Guid == "" {
+				t.Fatalf("return package: %+v %v", rp, err)
+			}
+			for path, units := range wantTargets {
+				doc, err := sdlpackage.Read(rpx, path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				ex, err := xliff.Extract(doc)
+				if err != nil {
+					t.Fatalf("%s in the return package: %v", path, err)
+				}
+				for _, u := range ex.Units {
+					if w, ok := units[u.ID]; ok && (!u.Target.Normalize().Equal(w.Normalize()) || u.State != filter.StateTranslated) {
+						t.Fatalf("%s %s: %q", path, u.ID, u.Target.String())
+					}
+				}
+			}
+			if want.file == "trados/okapi-test-packages.sdlppx" {
+				// Trados's own return package of this project package.
+				theirs, err := sdlpackage.Open(read(t, "trados/okapi-test-packages.sdlrpx"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if theirs.Type != "ReturnPackage" || theirs.Name != p.Name || theirs.Other != 0 || rp.Other != 0 {
+					t.Fatalf("Trados's return package: %+v", theirs)
+				}
+				var a, b []string
+				for _, f := range theirs.Files {
+					a = append(a, f.Path)
+				}
+				for _, f := range rp.Files {
+					b = append(b, f.Path)
+				}
+				if strings.Join(a, ",") != strings.Join(b, ",") {
+					t.Fatalf("files %v, Trados's %v", b, a)
+				}
+			}
+		})
+	}
 }

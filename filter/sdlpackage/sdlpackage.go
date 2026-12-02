@@ -13,12 +13,15 @@ package sdlpackage
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/4nonX/interlinea/internal/unzip"
 	"github.com/4nonX/interlinea/internal/xmlraw"
@@ -65,12 +68,19 @@ func readZip(data []byte) (*zip.Reader, error) {
 
 func readEntry(f *zip.File) ([]byte, error) { return unzip.Read(f, 0) }
 
+// entryPath is an entry's path with forward slashes and no leading one:
+// Trados Studio 2015 and older write "de-DE\Vertrag.docx.sdlxliff". The
+// entry keeps its own name when the package is written back.
+func entryPath(f *zip.File) string {
+	return strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), "/")
+}
+
 // projectFile finds the package's .sdlproj (at the root, else the first).
 func projectFile(zr *zip.Reader) *zip.File {
 	var found *zip.File
 	for _, f := range zr.File {
-		if strings.EqualFold(path.Ext(f.Name), ".sdlproj") {
-			if !strings.Contains(strings.TrimPrefix(f.Name, "/"), "/") {
+		if strings.EqualFold(path.Ext(entryPath(f)), ".sdlproj") {
+			if !strings.Contains(entryPath(f), "/") {
 				return f
 			}
 			if found == nil {
@@ -100,9 +110,16 @@ func Open(data []byte) (*Package, error) {
 		return nil, fmt.Errorf("sdlpackage: %s: %w", pf.Name, err)
 	}
 	root := doc.Root
-	p := &Package{Project: pf.Name, Name: root.Get("Name"), Type: root.Get("PackageType"), Guid: root.Get("PackageGuid")}
+	p := &Package{Project: entryPath(pf), Name: root.Get("Name"), Type: root.Get("PackageType"), Guid: root.Get("PackageGuid")}
 	if p.Name == "" {
-		p.Name = strings.TrimSuffix(path.Base(pf.Name), path.Ext(pf.Name))
+		// Trados keeps the project's name in GeneralProjectInfo; the file
+		// is named after it with the time the package was made.
+		if gi := root.Child("GeneralProjectInfo"); gi != nil {
+			p.Name = gi.Get("Name")
+		}
+	}
+	if p.Name == "" {
+		p.Name = strings.TrimSuffix(path.Base(p.Project), path.Ext(p.Project))
 	}
 	if ld := root.Child("LanguageDirections"); ld != nil {
 		for _, d := range ld.Children("LanguageDirection") {
@@ -127,8 +144,8 @@ func Open(data []byte) (*Package, error) {
 		inferLanguages(zr, p, isTarget)
 	}
 	for _, f := range zr.File {
-		name := strings.TrimPrefix(f.Name, "/")
-		if f.FileInfo().IsDir() || f == pf {
+		name := entryPath(f)
+		if f.FileInfo().IsDir() || strings.HasSuffix(name, "/") || f == pf {
 			continue
 		}
 		if !strings.EqualFold(path.Ext(name), ".sdlxliff") {
@@ -155,7 +172,7 @@ func Open(data []byte) (*Package, error) {
 func inferLanguages(zr *zip.Reader, p *Package, isTarget map[string]bool) {
 	seen := map[string]bool{}
 	for _, f := range zr.File {
-		name := strings.TrimPrefix(f.Name, "/")
+		name := entryPath(f)
 		if !strings.EqualFold(path.Ext(name), ".sdlxliff") || !strings.Contains(name, "/") {
 			continue
 		}
@@ -198,21 +215,28 @@ func Read(data []byte, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	name = strings.TrimPrefix(strings.ReplaceAll(name, "\\", "/"), "/")
 	for _, f := range zr.File {
-		if strings.TrimPrefix(f.Name, "/") == name {
+		if entryPath(f) == name {
 			return readEntry(f)
 		}
 	}
 	return nil, fmt.Errorf("%w: %q", ErrNoFile, name)
 }
 
-// Return builds a return package from a project package: its project file
-// with PackageType="ReturnPackage" (every other byte unchanged) and its
-// SDLXLIFF files, the target files in translated replaced, as Trados
-// writes return packages. Translation memories, termbases and other
-// entries are left out. Files translated by path must be target files of
-// the package.
+// Return builds a return package from a project package, as Trados writes
+// one (compared with a return package Trados made from its project
+// package): the project file with PackageType="ReturnPackage", a new
+// PackageGuid and the time it was made, and for each translated file the
+// size and time stamp of its version, every other byte unchanged; and the
+// SDLXLIFF files, the target files in translated replaced. Translation
+// memories, termbases, reports and other entries are left out. Files
+// translated by path must be target files of the package.
 func Return(data []byte, translated map[string][]byte) ([]byte, error) {
+	return returnAt(data, translated, time.Now().UTC(), newGuid())
+}
+
+func returnAt(data []byte, translated map[string][]byte, now time.Time, guid string) ([]byte, error) {
 	zr, err := readZip(data)
 	if err != nil {
 		return nil, err
@@ -229,22 +253,25 @@ func Return(data []byte, translated map[string][]byte) ([]byte, error) {
 			targets[f.Path] = true
 		}
 	}
-	for name := range translated {
+	byPath := make(map[string][]byte, len(translated))
+	for name, b := range translated {
+		name = strings.TrimPrefix(strings.ReplaceAll(name, "\\", "/"), "/")
 		if !targets[name] {
 			return nil, fmt.Errorf("%w: %q is not a target file of the package", ErrNoFile, name)
 		}
+		byPath[name] = b
 	}
 	var out bytes.Buffer
 	zw := zip.NewWriter(&out)
 	for _, f := range zr.File {
-		name := strings.TrimPrefix(f.Name, "/")
+		name := entryPath(f)
 		switch {
-		case name == strings.TrimPrefix(pkg.Project, "/"):
+		case name == pkg.Project:
 			raw, err := readEntry(f)
 			if err != nil {
 				return nil, err
 			}
-			flipped, err := flip(raw)
+			flipped, err := flip(raw, byPath, now, guid)
 			if err != nil {
 				return nil, err
 			}
@@ -252,7 +279,7 @@ func Return(data []byte, translated map[string][]byte) ([]byte, error) {
 				return nil, err
 			}
 		case bilingual[name]:
-			if b, ok := translated[name]; ok {
+			if b, ok := byPath[name]; ok {
 				if err := write(zw, f, b); err != nil {
 					return nil, err
 				}
@@ -279,8 +306,11 @@ func write(zw *zip.Writer, f *zip.File, b []byte) error {
 	return err
 }
 
-// flip sets PackageType="ReturnPackage" on the project file's root element.
-func flip(raw []byte) ([]byte, error) {
+// flip makes a package's project file the return package's: the root's
+// PackageType, PackageGuid and PackageCreatedAt, and the Size and
+// FileTimeStamp of the file version of each translated file (found by its
+// PhysicalPath), the rest as it was.
+func flip(raw []byte, translated map[string][]byte, now time.Time, guid string) ([]byte, error) {
 	doc, err := xmlraw.Read(raw)
 	if err != nil {
 		return nil, fmt.Errorf("sdlpackage: project file: %w", err)
@@ -289,9 +319,50 @@ func flip(raw []byte) ([]byte, error) {
 	if root.Local != "PackageProject" {
 		return nil, fmt.Errorf("sdlpackage: the project file's root is <%s>, not <PackageProject>", root.Name())
 	}
-	out, err := xmlraw.Apply(doc.Data, []xmlraw.Edit{{Span: root.StartTag(), With: xmlraw.SetAttr(root.Start, "PackageType", "ReturnPackage")}})
+	stamp := now.Format("2006-01-02T15:04:05.0000000Z")
+	start := xmlraw.SetAttr(root.Start, "PackageType", "ReturnPackage")
+	if root.Get("PackageGuid") != "" {
+		start = xmlraw.SetAttr(start, "PackageGuid", guid)
+	}
+	if root.Get("PackageCreatedAt") != "" {
+		start = xmlraw.SetAttr(start, "PackageCreatedAt", stamp)
+	}
+	edits := []xmlraw.Edit{{Span: root.StartTag(), With: start}}
+	var visit func(n *xmlraw.Node)
+	visit = func(n *xmlraw.Node) {
+		for _, k := range n.Elements() {
+			if k.Local == "FileVersion" {
+				p := strings.TrimPrefix(strings.ReplaceAll(k.Get("PhysicalPath"), "\\", "/"), "/")
+				if b, ok := translated[p]; ok {
+					tag := k.Start
+					if k.Get("Size") != "" {
+						tag = xmlraw.SetAttr(tag, "Size", strconv.Itoa(len(b)))
+					}
+					if k.Get("FileTimeStamp") != "" {
+						tag = xmlraw.SetAttr(tag, "FileTimeStamp", stamp)
+					}
+					edits = append(edits, xmlraw.Edit{Span: k.StartTag(), With: tag})
+				}
+				continue
+			}
+			visit(k)
+		}
+	}
+	visit(root)
+	out, err := xmlraw.Apply(doc.Data, edits)
 	if err != nil {
 		return nil, err
 	}
 	return doc.Encode(out), nil
+}
+
+// newGuid makes a random GUID (version 4) in the form Trados writes.
+func newGuid() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(err)
+	}
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }

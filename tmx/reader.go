@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/4nonX/interlinea/content"
+	"github.com/4nonX/interlinea/internal/xmlraw"
 )
 
 const xmlNS = "http://www.w3.org/XML/1998/namespace"
@@ -28,7 +29,8 @@ func NewReader(r io.Reader) (*Reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	dec := xml.NewDecoder(in)
+	// Trados writes Word's hyphens as references XML does not allow.
+	dec := xml.NewDecoder(xmlraw.ControlRefsReader(in))
 	dec.CharsetReader = charsetReader
 	rd := &Reader{dec: dec}
 	if err := rd.readPrologue(); err != nil {

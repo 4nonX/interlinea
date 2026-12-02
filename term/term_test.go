@@ -387,3 +387,25 @@ func TestNormalizeStatusWords(t *testing.T) {
 		}
 	}
 }
+
+// MultiTerm writes Word's non-breaking hyphen as &#x1E;, which XML does
+// not allow: the term reads with the hyphen as Unicode has it.
+func TestReadTBXTradosHyphen(t *testing.T) {
+	tb, _, err := ReadTBX([]byte(strings.Replace(tbx2, ">Kaution<", ">Miet&#x1E;kaution<", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range tb.Entries {
+		for _, l := range e.Languages {
+			for _, tm := range l.Terms {
+				if tm.Text == "Miet‑kaution" {
+					found = true
+				}
+			}
+		}
+	}
+	if !found {
+		t.Fatal("the term with the hyphen is not there")
+	}
+}

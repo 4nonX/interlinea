@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -203,9 +204,19 @@ type Token struct {
 // Tokenize splits a UTF-8 document into raw tokens without namespace
 // processing, for callers that stream through a document.
 func Tokenize(data []byte) ([]Token, error) {
-	d := xml.NewDecoder(bytes.NewReader(data))
+	masked, controls := maskControlRefs(data)
+	d := xml.NewDecoder(bytes.NewReader(masked))
 	d.Strict = true
 	d.Entity = xml.HTMLEntity
+	if len(controls) > 0 {
+		d.Entity = make(map[string]string, len(xml.HTMLEntity)+len(controls))
+		for k, v := range xml.HTMLEntity {
+			d.Entity[k] = v
+		}
+		for k, v := range controls {
+			d.Entity[k] = v
+		}
+	}
 	// The document is UTF-8 by the time it is parsed (see Document); an
 	// encoding declaration naming another charset is accepted as is.
 	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
@@ -219,8 +230,102 @@ func Tokenize(data []byte) ([]Token, error) {
 		if err != nil {
 			return nil, fmt.Errorf("xml at byte %d: %w", start, err)
 		}
-		out = append(out, Token{Tok: xml.CopyToken(t), Start: start, End: int(d.InputOffset())})
+		t = xml.CopyToken(t)
+		if len(controls) > 0 {
+			switch v := t.(type) {
+			case xml.CharData:
+				t = xml.CharData(unmaskControls(string(v)))
+			case xml.StartElement:
+				for i := range v.Attr {
+					v.Attr[i].Value = unmaskControls(v.Attr[i].Value)
+				}
+			}
+		}
+		out = append(out, Token{Tok: t, Start: start, End: int(d.InputOffset())})
 	}
+}
+
+// maskControlRefs makes a document that refers to control characters
+// readable. XML 1.0 forbids them, even as character references, but Trados
+// writes Word's non-breaking hyphen as &#x1E; and its optional hyphen as
+// &#x1F;. Each such reference outside comments and CDATA sections becomes
+// an entity reference of the same length ("&#x1E;" becomes "&_x1E;"), so
+// every byte offset stays as it was, and the returned entities turn it
+// into the character. data itself is not changed.
+func maskControlRefs(data []byte) ([]byte, map[string]string) {
+	if !bytes.Contains(data, []byte("&#")) {
+		return data, nil
+	}
+	var out []byte
+	var entities map[string]string
+	for i := 0; i < len(data); i++ {
+		switch {
+		case bytes.HasPrefix(data[i:], []byte("<!--")):
+			end := bytes.Index(data[i:], []byte("-->"))
+			if end < 0 {
+				i = len(data)
+			} else {
+				i += end + 2
+			}
+			continue
+		case bytes.HasPrefix(data[i:], []byte("<![CDATA[")):
+			end := bytes.Index(data[i:], []byte("]]>"))
+			if end < 0 {
+				i = len(data)
+			} else {
+				i += end + 2
+			}
+			continue
+		case data[i] != '&' || i+2 >= len(data) || data[i+1] != '#':
+			continue
+		}
+		semi := bytes.IndexByte(data[i:min(len(data), i+12)], ';')
+		if semi < 0 {
+			continue
+		}
+		ref := string(data[i+2 : i+semi])
+		var code uint64
+		var err error
+		if strings.HasPrefix(ref, "x") || strings.HasPrefix(ref, "X") {
+			code, err = strconv.ParseUint(ref[1:], 16, 32)
+		} else {
+			code, err = strconv.ParseUint(ref, 10, 32)
+		}
+		if err != nil || code == 0 || code >= 0x20 || code == '\t' || code == '\n' || code == '\r' {
+			continue
+		}
+		if out == nil {
+			out = append([]byte(nil), data...)
+			entities = map[string]string{}
+		}
+		out[i+1] = '_'
+		// The decoder refuses the control character itself, so the entity
+		// stands for a private character, turned back by unmaskControls.
+		entities["_"+ref] = string(rune(controlMask + code))
+		i += semi
+	}
+	if out == nil {
+		return data, nil
+	}
+	return out, entities
+}
+
+// controlMask+c stands for the control character c while a document is
+// decoded: a private-use character no document of ours holds.
+const controlMask = 0x10FF00
+
+// unmaskControls turns the characters standing for control characters
+// back into them.
+func unmaskControls(s string) string {
+	if !strings.ContainsFunc(s, func(r rune) bool { return r >= controlMask && r < controlMask+0x20 }) {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		if r >= controlMask && r < controlMask+0x20 {
+			return r - controlMask
+		}
+		return r
+	}, s)
 }
 
 // Build turns toks[i:] into the tree of one element and returns the index
@@ -502,6 +607,22 @@ func findAttr(tag []byte, name string) (start, end int, ok bool) {
 		i = vEnd
 	}
 	return 0, 0, false
+}
+
+// EscapeTextRefs escapes character data like EscapeText, but writes the
+// control characters XML 1.0 forbids as character references, as Trados
+// does in SDLXLIFF (&#x1E; for Word's non-breaking hyphen), instead of
+// dropping them. For files that already hold such references.
+func EscapeTextRefs(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r < 0x20 && r != '\t' && r != '\n' && r != '\r' && r != 0 {
+			fmt.Fprintf(&b, "&#x%X;", r)
+			continue
+		}
+		b.WriteString(EscapeText(string(r)))
+	}
+	return b.String()
 }
 
 // EscapeText escapes character data and drops characters XML 1.0 forbids.

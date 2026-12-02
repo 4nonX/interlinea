@@ -7,6 +7,33 @@ takes its notes from its section here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Trados project packages from Trados Studio 2015 and older, whose
+  entries are named with backslashes, showed no file to translate. They
+  are read, and returned with their entries named as they were.
+- SDLXLIFF files of Word documents with a non-breaking or optional
+  hyphen did not open: Trados writes them as `&#x1E;` and `&#x1F;`,
+  which XML does not allow. They are read and written back the same
+  way; in TMX, TBX and MultiTerm XML they become Unicode's non-breaking
+  and soft hyphens.
+- A Trados package showed the name of its file (with the time it was
+  made) instead of the project's name.
+
+### Changed
+
+- A Trados return package is made as Trados makes one: a package GUID of
+  its own, the time it was made, and the size and time stamp of each
+  translated file in the project file.
+
+### Tests
+
+- Packages and bilingual files from current versions of the tools:
+  project packages of Trados Studio 2015, 2017, 2021 and 2022 and a
+  return package Trados made, SDLXLIFF from Trados Studio 2024, and memoQ
+  XLIFF from memoQ 10.3, 10.4, 11.2 and 11.6, all from public
+  repositories whose licences allow copying them.
+
 ## [0.7.0] - 2026-12-02
 
 ### Changed
