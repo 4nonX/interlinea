@@ -7,6 +7,8 @@ takes its notes from its section here.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-02
+
 ### Changed
 
 - Memories: a fuzzy lookup in a large memory is several times faster.
@@ -29,6 +31,18 @@ takes its notes from its section here.
   contrast setting until chosen.
 - Desktop app: an AppImage for Linux on ARM processors
   (`linux-aarch64`), besides the one for x86-64.
+- docs/compatibility.md: what stays compatible from 1.0 on (your data,
+  the API, the MCP tools, the command line). Every release keeps a data
+  folder written by its own code, which later versions are tested on.
+- interlinea.dev: the code signing policy, and the editor shown whole at
+  the top of the front page.
+
+### Tests
+
+- A workflow started by hand runs chosen desktop tests many times, built
+  with AddressSanitizer. It found why memories_150 crashed now and then:
+  the test clicked a button of a row the app had just made again. Clicks
+  by name now find the new row; the app was not at fault.
 
 ## [0.6.2] - 2026-11-30
 
@@ -675,7 +689,8 @@ version 3.
   a test, and the steps of each store's schema can no longer be changed
   once recorded.
 
-[Unreleased]: https://github.com/4nonX/interlinea/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/4nonX/interlinea/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/4nonX/interlinea/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/4nonX/interlinea/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/4nonX/interlinea/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/4nonX/interlinea/compare/v0.5.1...v0.6.0
