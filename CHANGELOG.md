@@ -7,6 +7,8 @@ takes its notes from its section here.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-02
+
 ### Fixed
 
 - Trados project packages from Trados Studio 2015 and older, whose
@@ -716,7 +718,8 @@ version 3.
   a test, and the steps of each store's schema can no longer be changed
   once recorded.
 
-[Unreleased]: https://github.com/4nonX/interlinea/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/4nonX/interlinea/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/4nonX/interlinea/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/4nonX/interlinea/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/4nonX/interlinea/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/4nonX/interlinea/compare/v0.6.0...v0.6.1
