@@ -255,8 +255,16 @@ static void checkButtons(QQuickWindow *window, QQuickItem *item, QStringList *fo
             // pane too short for what stands in it, at the least window,
             // is not looked at here.)
             if (box.left() < room.left() || box.right() > room.right()) {
-                found->append(QStringLiteral("the button \"%1\" runs out of the side of %2, which cuts it off")
-                                  .arg(nameOf(item), QString::fromLatin1(p->metaObject()->className())));
+                QString what = nameOf(item);
+                if (what.startsWith(QLatin1String("Button_")) || what.startsWith(QLatin1String("IconButton")))
+                    for (QQuickItem *a = item->parentItem(); a; a = a->parentItem())
+                        if (!a->objectName().isEmpty()) {
+                            what += QStringLiteral(" in \"%1\"").arg(a->objectName());
+                            break;
+                        }
+                found->append(QStringLiteral("the button \"%1\" (x %2 to %3) runs out of the side of %4 (x %5 to %6), which cuts it off")
+                                  .arg(what).arg(box.left()).arg(box.right())
+                                  .arg(QString::fromLatin1(p->metaObject()->className())).arg(room.left()).arg(room.right()));
                 break;
             }
             if (scrolls)

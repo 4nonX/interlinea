@@ -378,10 +378,11 @@ Item {
                                 }
                             }
                         }
-                        // What can be saved or taken away: onto more lines
-                        // where the column is narrow.
-                        Flow {
-                            spacing: Theme.s1
+                        // What can be saved or taken away: one under another
+                        // where the column is too narrow for them side by side.
+                        FitRow {
+                            columnSpacing: Theme.s1
+                            rowSpacing: 2
                             Button {
                                 kind: "quiet"; small: true; iconName: "download"
                                 text: qsTr("Original")
