@@ -13,6 +13,7 @@ const win = asset(release, /windows-x64-setup\.exe$/);
 const winZip = asset(release, /windows-x64-portable\.zip$/);
 const mac = asset(release, /macos-universal\.dmg$/);
 const linux = asset(release, /linux-x86_64\.AppImage$/);
+const linuxArm = asset(release, /linux-aarch64\.AppImage$/);
 const releasePage = `${github}/releases/tag/v${v}`;
 const withSize = (a, text) => (a && a.size ? `${text}, ${size(a.size)}` : text);
 const title = 'Interlinea: open-source CAT tool for translators';
@@ -436,9 +437,10 @@ main > #workflow[data-moment]:not(.is-live) > .mo-pc__grid { align-self: center;
           </article>
           <article class="card span-4 dl__card">
             <img src="/assets/icons/linux-tux.svg" alt="Linux" width="34" height="40">
-            <h3>Linux on x86-64</h3>
+            <h3>{linuxArm ? 'Linux' : 'Linux on x86-64'}</h3>
             <p>{withSize(linux, 'AppImage')}, made executable to start.</p>
             <a class="btn btn--secondary" href={linux.url}>Download for Linux</a>
+            {linuxArm && <a class="link" href={linuxArm.url}>{withSize(linuxArm, 'For ARM processors')}</a>}
           </article>
         </div>
       </div>

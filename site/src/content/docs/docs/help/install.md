@@ -39,12 +39,14 @@ On macOS 14 and earlier, a right click on the app in Applications and
 
 ## Linux
 
-Download `Interlinea-<version>-linux-x86_64.AppImage`, make it executable
-and start it:
+Download `Interlinea-<version>-linux-x86_64.AppImage`, or on an ARM
+processor (a Raspberry Pi 5, an ARM laptop)
+`Interlinea-<version>-linux-aarch64.AppImage`, which the releases after
+0.6.2 have. Make it executable and start it:
 
 ```sh
-chmod +x Interlinea-*-linux-x86_64.AppImage
-./Interlinea-*-linux-x86_64.AppImage
+chmod +x Interlinea-*-linux-*.AppImage
+./Interlinea-*-linux-*.AppImage
 ```
 
 If it does not start and the message mentions FUSE, install your

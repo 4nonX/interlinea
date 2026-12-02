@@ -7,6 +7,15 @@ takes its notes from its section here.
 
 ## [Unreleased]
 
+### Changed
+
+- Memories: a fuzzy lookup in a large memory is several times faster. A
+  word of the segment brings at most its 2,000 newest units as
+  candidates, and a rare word counts for more than a common one, so a
+  match is still found by its rarer words however old it is. Against
+  500,000 units a lookup takes about 0.1 s where it took about a second
+  (docs/matching.md).
+
 ### Added
 
 - Desktop app: it asks once whether to tell you about new versions. If
@@ -18,6 +27,8 @@ takes its notes from its section here.
   white on black, solid borders, a wider focus ring, colours that keep
   7:1 against their ground. On Windows it follows the system's high
   contrast setting until chosen.
+- Desktop app: an AppImage for Linux on ARM processors
+  (`linux-aarch64`), besides the one for x86-64.
 
 ## [0.6.2] - 2026-11-30
 

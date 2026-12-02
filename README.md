@@ -98,7 +98,7 @@ installers, with their checksums in `SHA256SUMS`;
 |---|---|---|
 | Windows | `Interlinea-<version>-windows-x64-setup.exe` | installs for you, without administrator rights; the portable zip needs no installing. It is not signed yet, so SmartScreen may stop it: More info, then Run anyway |
 | macOS | `Interlinea-<version>-macos-universal.dmg` | drag the app to Applications; it is not notarized by Apple yet, so the first start is refused: open System Settings, Privacy & Security, and click Open Anyway (on macOS 14 and earlier a right click on the app and Open does the same) |
-| Linux | `Interlinea-<version>-linux-x86_64.AppImage` | make it executable and start it |
+| Linux | `Interlinea-<version>-linux-x86_64.AppImage`, or `linux-aarch64` on ARM | make it executable and start it |
 
 **Team server, with Docker**
 

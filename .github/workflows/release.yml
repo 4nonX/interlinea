@@ -181,10 +181,24 @@ jobs:
   desktop-linux:
     needs: [version, dictionaries]
     # The oldest supported Ubuntu: an AppImage runs on systems as new as
-    # the one it was built on, or newer.
-    runs-on: ubuntu-22.04
+    # the one it was built on, or newer. On Intel and AMD processors, and
+    # on ARM ones (a Raspberry Pi 5, ARM laptops and servers).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            qt-host: linux
+            qt-arch: linux_gcc_64
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+            qt-host: linux_arm64
+            qt-arch: linux_gcc_arm64
+    runs-on: ${{ matrix.runner }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -202,6 +216,8 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
+          host: ${{ matrix.qt-host }}
+          arch: ${{ matrix.qt-arch }}
           cache: true
       - name: build
         run: |
@@ -217,21 +233,21 @@ jobs:
           cp LICENSE NOTICE AppDir/usr/share/doc/interlinea/
           cp -r build/desktop/dictionaries AppDir/usr/share/interlinea/
           base=https://github.com/linuxdeploy
-          curl -fsSL -o linuxdeploy "$base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage"
-          curl -fsSL -o linuxdeploy-plugin-qt "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
+          curl -fsSL -o linuxdeploy "$base/linuxdeploy/releases/download/continuous/linuxdeploy-$ARCH.AppImage"
+          curl -fsSL -o linuxdeploy-plugin-qt "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-$ARCH.AppImage"
           chmod +x linuxdeploy linuxdeploy-plugin-qt
           export QMAKE="$(which qmake6 || which qmake)"
           # The QML the interface imports, so the Qt Quick modules go in.
           export QML_SOURCES_PATHS="$PWD/desktop/qml"
           export LINUXDEPLOY_OUTPUT_VERSION="$VERSION"
-          export OUTPUT="Interlinea-$VERSION-linux-x86_64.AppImage"
+          export OUTPUT="Interlinea-$VERSION-linux-$ARCH.AppImage"
           ./linuxdeploy --appdir AppDir --plugin qt --output appimage \
             --desktop-file AppDir/usr/share/applications/dev.interlinea.Interlinea.desktop \
             --icon-file AppDir/usr/share/icons/hicolor/512x512/apps/interlinea.png
           ls -l "$OUTPUT"
       - name: the packed app starts, with its core
         run: |
-          app="$PWD/Interlinea-$VERSION-linux-x86_64.AppImage"
+          app="$PWD/Interlinea-$VERSION-linux-$ARCH.AppImage"
           "$app" --appimage-extract >/dev/null
           test -x squashfs-root/usr/bin/interlinea-core
           test -f squashfs-root/usr/share/interlinea/dictionaries/index.json
@@ -244,7 +260,7 @@ jobs:
           kill "$pid" || true
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-linux
+          name: desktop-linux-${{ matrix.arch }}
           path: Interlinea-*.AppImage
           if-no-files-found: error
 
@@ -548,7 +564,7 @@ jobs:
 
           **Team server, with Docker:** \`docker pull ghcr.io/$owner/interlinea-server:$VERSION\`, or \`compose.yaml\` from the repository for the server on PostgreSQL. Without Docker, unpack \`interlinea-server-$VERSION-<system>\` and start \`interlinea-server -web web\`.
 
-          **Desktop app:** Windows: \`Interlinea-$VERSION-windows-x64-setup.exe\` (or the portable folder).$windows_first macOS: \`Interlinea-$VERSION-macos-universal.dmg\`.$mac_first Linux: make \`Interlinea-$VERSION-linux-x86_64.AppImage\` executable and start it. Help with installing: https://interlinea.dev/docs/help/install/
+          **Desktop app:** Windows: \`Interlinea-$VERSION-windows-x64-setup.exe\` (or the portable folder).$windows_first macOS: \`Interlinea-$VERSION-macos-universal.dmg\`.$mac_first Linux: make \`Interlinea-$VERSION-linux-x86_64.AppImage\` (\`linux-aarch64\` on ARM) executable and start it. Help with installing: https://interlinea.dev/docs/help/install/
 
           **Web client alone:** \`interlinea-web-$VERSION.zip\` is the client as static files, for any web server.
 
