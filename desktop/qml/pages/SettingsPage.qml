@@ -789,6 +789,30 @@ Page {
             Button { objectName: "readLicence"; small: true; text: qsTr("Read the licence"); onClicked: licenceDialog.open() }
             Button { small: true; text: qsTr("Source code"); onClicked: Qt.openUrlExternally("https://github.com/4nonX/interlinea") }
         }
+        ChoiceCheck {
+            objectName: "updatesCheck"
+            Layout.fillWidth: true
+            text: qsTr("Tell me when a new version is out")
+            description: qsTr("The app asks interlinea.dev once a day which version is the newest. Nothing about you or your work is sent.")
+            checked: Backend.updates.choice === "on"
+            onToggled: Backend.updates.choice = checked ? "on" : "off"
+        }
+        RowLayout {
+            visible: Backend.updates.choice === "on"
+            Layout.fillWidth: true
+            spacing: Theme.s2
+            Txt {
+                objectName: "updatesState"
+                Layout.fillWidth: true
+                role: "muted"
+                text: Backend.updates.checking ? qsTr("Checking…")
+                    : Backend.updates.problem !== "" ? Backend.updates.problem
+                    : Backend.updates.latest === "" ? ""
+                    : Backend.updates.behind ? Fmt.fill(qsTr("Interlinea {latest} is out."), { latest: Backend.updates.latest })
+                    : qsTr("This is the newest version.")
+            }
+            Button { objectName: "checkUpdates"; small: true; enabled: !Backend.updates.checking; text: qsTr("Check now"); onClicked: Backend.updates.checkNow() }
+        }
     }
     Txt {
         Layout.fillWidth: true

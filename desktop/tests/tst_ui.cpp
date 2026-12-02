@@ -1,4 +1,5 @@
 #include "testcore.h"
+#include "updatecheck.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -10,6 +11,8 @@
 #include <QStyleHints>
 #include <QGuiApplication>
 #include <QTest>
+#include <QFile>
+#include <QUrl>
 
 // The window as a whole: its pages at the sizes windows have, the
 // settings worked with as a person does, and a core that fails to start.
@@ -201,6 +204,93 @@ private slots:
         QCOMPARE(app.window->color(), QColor(dark ? QStringLiteral("#14171c") : QStringLiteral("#f3f5f8")));
         QCOMPARE(app.get(QStringLiteral("appearance:system"), "description").toString(),
                  dark ? QStringLiteral("Dark now, as the system is set.") : QStringLiteral("Light now, as the system is set."));
+    }
+
+    void newVersions()
+    {
+        QVERIFY(UpdateCheck::isNewer(QStringLiteral("0.10.0"), QStringLiteral("0.9.3")));
+        QVERIFY(UpdateCheck::isNewer(QStringLiteral("1.0.0"), QStringLiteral("0.6.2")));
+        QVERIFY(!UpdateCheck::isNewer(QStringLiteral("0.6.2"), QStringLiteral("0.6.2")));
+        QVERIFY(!UpdateCheck::isNewer(QStringLiteral("0.6.1"), QStringLiteral("0.6.2")));
+        QVERIFY(!UpdateCheck::isNewer(QStringLiteral("1.0.0-rc.1"), QStringLiteral("0.6.2")));
+        QVERIFY(!UpdateCheck::isNewer(QStringLiteral("1.0.0"), QString()));
+
+        // What interlinea.dev answers, here from a file.
+        const QString latest = m_tmp.filePath(QStringLiteral("latest.json"));
+        const auto answer = [&latest](const QByteArray &json) {
+            QFile f(latest);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            f.write(json);
+        };
+        answer(R"j({"version":"0.7.0","date":"2026-12-20","notes":"https://github.com/4nonX/interlinea/releases/tag/v0.7.0","download":"https://interlinea.dev/#download"})j");
+        qunsetenv("INTERLINEA_UPDATES");
+        qputenv("INTERLINEA_UPDATES_URL", QUrl::fromLocalFile(latest).toString().toUtf8());
+        const QString version = QCoreApplication::applicationVersion();
+        QCoreApplication::setApplicationVersion(QStringLiteral("0.6.2"));
+        for (const QString &k : QSettings().allKeys())
+            if (k.startsWith(QLatin1String("updates/")))
+                QSettings().remove(k);
+
+        {
+            TestCore core;
+            QmlApp app(&core.launcher);
+            QString why;
+            QVERIFY2(app.start(&why), qPrintable(why));
+            auto *updates = qobject_cast<UpdateCheck *>(app.backend.updates());
+            QVERIFY(updates);
+
+            // Asked once, before anything is sent.
+            QTRY_VERIFY(app.get(QStringLiteral("askUpdates"), "visible").toBool());
+            QVERIFY(!app.get(QStringLiteral("newVersion"), "visible").toBool());
+            QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window)));
+            QVERIFY(app.click(QStringLiteral("updatesOn")));
+            QTRY_VERIFY(!app.get(QStringLiteral("askUpdates"), "visible").toBool());
+            QCOMPARE(QSettings().value(QStringLiteral("updates/check")).toString(), QStringLiteral("on"));
+
+            // A newer version: said at the top, with where to get it.
+            QTRY_VERIFY_WITH_TIMEOUT(app.get(QStringLiteral("newVersion"), "visible").toBool(), 10000);
+            QCOMPARE(app.get(QStringLiteral("newVersion"), "text").toString(), QStringLiteral("Interlinea 0.7.0 is out. This is 0.6.2."));
+            QCOMPARE(updates->download(), QStringLiteral("https://interlinea.dev/#download"));
+            QVERIFY(app.clickable(QStringLiteral("getNewVersion")));
+            QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window)));
+            app.shot(QStringLiteral("new-version"));
+
+            // Put aside, it is not said again; Settings still says it.
+            QVERIFY(app.click(QStringLiteral("laterNewVersion")));
+            QTRY_VERIFY(!app.get(QStringLiteral("newVersion"), "visible").toBool());
+            app.show(QStringLiteral("settings"));
+            QTRY_VERIFY(app.get(QStringLiteral("updatesCheck"), "checked").toBool());
+            QCOMPARE(app.get(QStringLiteral("updatesState"), "text").toString(), QStringLiteral("Interlinea 0.7.0 is out."));
+
+            // An answer that names no version is a problem, said in Settings.
+            answer("<html>not here</html>");
+            QVERIFY(app.click(QStringLiteral("checkUpdates")));
+            QTRY_COMPARE(app.get(QStringLiteral("updatesState"), "text").toString(),
+                         QStringLiteral("The newest version could not be found out: the answer did not name one."));
+
+            // The same version as this one.
+            answer(R"j({"version":"0.6.2","notes":"javascript:alert(1)","download":"http://example.com/x"})j");
+            QVERIFY(app.click(QStringLiteral("checkUpdates")));
+            QTRY_COMPARE(app.get(QStringLiteral("updatesState"), "text").toString(), QStringLiteral("This is the newest version."));
+            // Only web addresses over HTTPS are kept to be opened.
+            QCOMPARE(updates->notes(), QString());
+            QCOMPARE(updates->download(), QString());
+            QVERIFY(!app.get(QStringLiteral("newVersion"), "visible").toBool());
+
+            // Turned off, nothing more is asked or shown.
+            answer(R"j({"version":"0.8.0"})j");
+            QVERIFY(app.click(QStringLiteral("updatesCheck")));
+            QTRY_COMPARE(QSettings().value(QStringLiteral("updates/check")).toString(), QStringLiteral("off"));
+            updates->checkNow();
+            QTest::qWait(300);
+            QCOMPARE(updates->latest(), QStringLiteral("0.6.2"));
+            QVERIFY(!app.get(QStringLiteral("askUpdates"), "visible").toBool());
+            QVERIFY(!app.get(QStringLiteral("newVersion"), "visible").toBool());
+            QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window)));
+        }
+        QCoreApplication::setApplicationVersion(version);
+        qunsetenv("INTERLINEA_UPDATES_URL");
+        qputenv("INTERLINEA_UPDATES", "off");
     }
 
     void coreFailureShown()

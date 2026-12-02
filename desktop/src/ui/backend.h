@@ -12,6 +12,7 @@ class QJSEngine;
 class ApiReply;
 class Connection;
 class ConnectionManager;
+class UpdateCheck;
 
 // One request to a connection, for QML: done(result) comes once, with
 // { ok, status, data, error: { code, message, problems: [{field, message}] } },
@@ -52,6 +53,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString appearance READ appearance WRITE setAppearance NOTIFY appearanceChanged)
     // Whether the dark colours are shown: the choice, or else the system's.
     Q_PROPERTY(bool dark READ dark NOTIFY darkChanged)
+    // Whether a newer version is out (UpdateCheck).
+    Q_PROPERTY(QObject *updates READ updates CONSTANT)
 public:
     explicit Backend(ConnectionManager *manager, QObject *parent = nullptr);
     // The one the app made, for QML.
@@ -65,6 +68,7 @@ public:
     bool gitWords() const;
     QString appearance() const;
     bool dark() const;
+    QObject *updates() const;
     void setAppearance(const QString &appearance);
     // Shows the kept choice of light or dark; called once at start.
     static void applyAppearance();
@@ -220,4 +224,5 @@ private:
     QSet<Connection *> m_watched;
 
     ConnectionManager *m_manager;
+    UpdateCheck *m_updates = nullptr;
 };

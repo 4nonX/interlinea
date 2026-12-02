@@ -2,6 +2,9 @@
 
 #include "apiclient.h"
 #include "colors.h"
+#include "updatecheck.h"
+
+#include <QTimer>
 #include "connectionmanager.h"
 #include "documentpreview.h"
 #include "eventfeed.h"
@@ -160,6 +163,9 @@ Backend::Backend(ConnectionManager *manager, QObject *parent)
     : QObject(parent), m_manager(manager)
 {
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Backend::darkChanged);
+    // A while after the start, not to slow it.
+    m_updates = new UpdateCheck(this);
+    QTimer::singleShot(3000, m_updates, &UpdateCheck::start);
     for (Connection *c : manager->all())
         watch(c);
     connect(manager, &ConnectionManager::added, this, [this](Connection *c) {
@@ -197,6 +203,11 @@ QList<QObject *> Backend::connections() const
 QObject *Backend::local() const
 {
     return m_manager->local();
+}
+
+QObject *Backend::updates() const
+{
+    return m_updates;
 }
 
 QString Backend::version() const

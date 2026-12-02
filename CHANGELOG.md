@@ -7,6 +7,14 @@ takes its notes from its section here.
 
 ## [Unreleased]
 
+### Added
+
+- Desktop app: it asks once whether to tell you about new versions. If
+  you agree, it asks interlinea.dev once a day which version is the
+  newest and says at the top of the window when a newer one is out, with
+  its download and what changed. Nothing about you or your work is sent.
+  Settings, About Interlinea, turns it on or off and checks at once.
+
 ## [0.6.2] - 2026-11-30
 
 ### Fixed

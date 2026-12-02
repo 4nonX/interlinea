@@ -6,6 +6,12 @@ description: The desktop app's data folder, the browser client's storage, and ho
 Interlinea needs no account and sends nothing anywhere unless you sign in
 to a team server or turn on a translation service with your own key.
 
+The desktop app asks once whether it should tell you about new versions.
+If you agree, it asks interlinea.dev once a day which version is the
+newest, and shows a line at the top of the window when a newer one is
+out. Nothing about you or your work is sent. Settings, About Interlinea,
+turns it on or off.
+
 ## Desktop app
 
 Projects, translations, termbases, memories, templates and dictionaries

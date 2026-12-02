@@ -216,6 +216,38 @@ T.ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
+        // Whether to be told of new versions, asked once; then a new one.
+        Note {
+            id: askUpdates
+            objectName: "askUpdates"
+            visible: Backend.updates.asking
+            Layout.fillWidth: true
+            Layout.margins: Theme.s3
+            Layout.bottomMargin: 0
+            text: qsTr("Tell you when a new version of Interlinea is out? The app then asks interlinea.dev once a day. Nothing about you or your work is sent.")
+            Accessible.name: qsTr("Message")
+            Row {
+                spacing: Theme.s2
+                Button { objectName: "updatesOn"; small: true; kind: "primary"; text: qsTr("Tell me"); onClicked: Backend.updates.choice = "on" }
+                Button { objectName: "updatesOff"; small: true; text: qsTr("Don't check"); onClicked: Backend.updates.choice = "off" }
+            }
+        }
+        Note {
+            objectName: "newVersion"
+            visible: Backend.updates.newer
+            Layout.fillWidth: true
+            Layout.margins: Theme.s3
+            Layout.bottomMargin: 0
+            kind: "ok"
+            text: Fmt.fill(qsTr("Interlinea {latest} is out. This is {version}."), { latest: Backend.updates.latest, version: Backend.version })
+            Accessible.name: qsTr("Message")
+            Row {
+                spacing: Theme.s2
+                Button { objectName: "getNewVersion"; visible: Backend.updates.download !== ""; small: true; kind: "primary"; text: qsTr("Download"); onClicked: Qt.openUrlExternally(Backend.updates.download) }
+                Button { visible: Backend.updates.notes !== ""; small: true; text: qsTr("See what changed"); onClicked: Qt.openUrlExternally(Backend.updates.notes) }
+                Button { objectName: "laterNewVersion"; small: true; text: qsTr("Not now"); onClicked: Backend.updates.dismiss() }
+            }
+        }
         // Something that stops work (the core not running) is said at the top.
         Note {
             objectName: "coreProblem"

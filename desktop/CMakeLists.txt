@@ -43,6 +43,7 @@ add_library(interlinea_app STATIC
     src/icons.cpp
     src/segmentcontent.cpp
     src/documentpreview.cpp
+    src/updatecheck.cpp
 )
 # The licence and the copyright notice are in the app, which shows them.
 qt_add_resources(interlinea_app "legal" PREFIX "/legal" BASE .. FILES ../LICENSE ../NOTICE)
@@ -185,7 +186,8 @@ foreach(name apiclient eventfeed secretstore providersignin connections interfac
     else()
         set(test_platform "offscreen")
     endif()
-    set(test_env "QT_QPA_PLATFORM=${test_platform}" "INTERLINEA_DICTIONARIES=${CMAKE_CURRENT_SOURCE_DIR}/tests/dictionaries")
+    # No question about new versions, and no check of them, unless a test asks for one.
+    set(test_env "QT_QPA_PLATFORM=${test_platform}" "INTERLINEA_DICTIONARIES=${CMAKE_CURRENT_SOURCE_DIR}/tests/dictionaries" "INTERLINEA_UPDATES=off")
     if(INTERLINEA_BUILD_CORE)
         # The tests run against the core built next to the app.
         add_dependencies(tst_${name} interlinea_core)
