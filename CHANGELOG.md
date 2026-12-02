@@ -9,12 +9,12 @@ takes its notes from its section here.
 
 ### Changed
 
-- Memories: a fuzzy lookup in a large memory is several times faster. A
-  word of the segment brings at most its 2,000 newest units as
+- Memories: a fuzzy lookup in a large memory is several times faster.
+  A word of the segment brings at most its 2,000 newest units as
   candidates, and a rare word counts for more than a common one, so a
   match is still found by its rarer words however old it is. Against
-  500,000 units a lookup takes about 0.1 s where it took about a second
-  (docs/matching.md).
+  100,000 units a lookup takes about 50 ms where it took about 190 ms,
+  against 500,000 about 90 ms (docs/matching.md).
 
 ### Added
 

@@ -88,8 +88,22 @@ the limit in red.
 
 ## Performance
 
-Measured on a Linux machine with two cores: importing 50,000 memory units
-takes about 22 s, a fuzzy lookup against 10,000 units about 20 ms. A
-command-line command that opens a database spends about 0.8 s at start-up
-compiling the embedded SQLite; the desktop app's core and the team server
-pay this once, when they start.
+Measured on a Linux machine with two cores, with a made-up memory of
+sentences of 8 to 25 words (half of them common words):
+
+| Units | Import | Fuzzy lookup, mean (slowest) | Concordance search |
+|---|---|---|---|
+| 10,000 | about 8 s | about 55 ms (115 ms) | under 10 ms |
+| 100,000 | about 1.5 min | about 50 ms (95 ms) | 15 to 55 ms |
+| 500,000 | about 9 min | about 90 ms (145 ms) | 60 to 290 ms |
+
+A lookup looks at the units that share the segment's words, each word
+bringing at most its 2,000 newest units, and ranks them with a rare word
+counting for more than a common one; so a lookup stays fast as a memory
+grows, and a match is found by its rarer words however old it is.
+`INTERLINEA_LARGE_MEMORY=500000 go test ./tm/tmdb -run TestLargeMemory -v`
+measures it again.
+
+A command-line command that opens a database spends about 0.8 s at
+start-up compiling the embedded SQLite; the desktop app's core and the
+team server pay this once, when they start.

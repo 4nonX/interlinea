@@ -756,21 +756,57 @@ func (m *Memory) candidates(ctx context.Context, source content.Content) ([]tm.U
 			`WHERE memory_id = ? AND length(source_plain) <= ? ORDER BY id DESC LIMIT ?`,
 			m.id, n*2+2, candidateLimit)
 	}
-	args := make([]any, 0, len(terms)+2)
-	args = append(args, m.id)
-	for _, t := range terms {
-		args = append(args, t)
+	// Each word brings at most termRows units, the newest: a word as
+	// common as "der" is in most units of a large memory, and counting
+	// them all made a lookup take longer the larger the memory. A unit is
+	// ranked by the words it shares, a rare word counting for more than a
+	// common one, so a match sharing the rare words of a segment is found
+	// however old it is.
+	// How many units each word is in, counted up to termRows+1, in one
+	// query.
+	counts := make([]string, len(terms))
+	cargs := make([]any, 0, 3*len(terms))
+	for i, t := range terms {
+		counts[i] = fmt.Sprintf(`SELECT %d AS i, count(*) AS n FROM (SELECT 1 FROM unit_terms WHERE memory_id = ? AND term = ? LIMIT ?) d%d`, i, i)
+		cargs = append(cargs, m.id, t, termRows+1)
 	}
-	args = append(args, candidateLimit)
-	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(terms)), ",")
-	out, err := m.queryUnits(ctx, m.db.sql, `
-		JOIN (
-			SELECT unit_id, count(*) AS shared FROM unit_terms
-			WHERE memory_id = ? AND term IN (`+placeholders+`)
-			GROUP BY unit_id ORDER BY shared DESC, unit_id DESC LIMIT ?
-		) c ON c.unit_id = units.id`, args...)
+	df := make([]int, len(terms))
+	rows, err := m.db.sql.QueryContext(ctx, strings.Join(counts, " UNION ALL "), cargs...)
 	if err != nil {
 		return nil, err
+	}
+	for rows.Next() {
+		var i, n int
+		if err := rows.Scan(&i, &n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		df[i] = n
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	args := make([]any, 0, 3*len(terms)+1)
+	arms := make([]string, 0, len(terms))
+	for i, t := range terms {
+		if df[i] == 0 {
+			continue
+		}
+		arms = append(arms, fmt.Sprintf(`SELECT unit_id, %d AS w FROM (SELECT unit_id FROM unit_terms WHERE memory_id = ? AND term = ? ORDER BY unit_id DESC LIMIT ?) t%d`, termWeight(df[i]), i))
+		args = append(args, m.id, t, termRows)
+	}
+	var out []tm.Unit
+	if len(arms) > 0 {
+		args = append(args, candidateLimit)
+		out, err = m.queryUnits(ctx, m.db.sql, `
+		JOIN (
+			SELECT unit_id, sum(w) AS shared FROM (`+strings.Join(arms, " UNION ALL ")+`) w
+			GROUP BY unit_id ORDER BY shared DESC, unit_id DESC LIMIT ?
+		) c ON c.unit_id = units.id`, args...)
+		if err != nil {
+			return nil, err
+		}
 	}
 	// A short segment with a word in another form shares too few words
 	// with its match, or none: short units that hold the beginning of one
@@ -811,6 +847,20 @@ func (m *Memory) candidates(ctx context.Context, source content.Content) ([]tm.U
 		}
 	}
 	return out, nil
+}
+
+// termRows bounds the units one word of a segment brings as candidates.
+const termRows = 2000
+
+// termWeight is what a shared word counts for in ranking candidates, by
+// the number of units it is in (counted up to termRows+1): 1 for a word in
+// more than termRows units, up to 12 for a word in one.
+func termWeight(units int) int {
+	w := 1
+	for n := termRows; n >= units && w < 12; n /= 2 {
+		w++
+	}
+	return w
 }
 
 // formCandidates bounds the short units looked at for each word of a
