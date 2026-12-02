@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -268,6 +269,24 @@ func TestKeepData(t *testing.T) {
 
 // TestUpgrade opens the data of every release with the code as it is and
 // finds everything in it, then works on it.
+// The newest release in CHANGELOG.md has its data kept: a release is
+// made with its data folder written by its own code (TestKeepData), or
+// later versions are never tested against what it saved.
+func TestNewestReleaseKept(t *testing.T) {
+	log, err := os.ReadFile(filepath.Join("..", "CHANGELOG.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^## \[(\d+\.\d+\.\d+)\] - `).FindSubmatch(log)
+	if m == nil {
+		t.Fatal("CHANGELOG.md names no released version")
+	}
+	v := string(m[1])
+	if _, err := os.Stat(filepath.Join("testdata", "releases", v, "kept.json")); err != nil {
+		t.Fatalf("the data of %s is not kept: go test ./server -run TestKeepData -keep-data %s, then commit testdata/releases/%s", v, v, v)
+	}
+}
+
 func TestUpgrade(t *testing.T) {
 	releases, err := os.ReadDir(filepath.Join("testdata", "releases"))
 	if err != nil {

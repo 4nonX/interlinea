@@ -190,6 +190,20 @@ more at a scale of 1.5 (the `_150` tests). They fail on any text cut off,
 button too narrow for its label or part reaching out of its place;
 `INTERLINEA_LAYOUT_CHECK=1` marks such problems in the running app.
 
+## Making a release
+
+1. Move the notes under `[Unreleased]` in CHANGELOG.md to a section of
+   the new version with today's date; the release takes its notes from
+   there.
+2. Keep the version's data, written by its own code, and commit it with
+   the changelog: `go test ./server -run TestKeepData -keep-data <version>`
+   writes `server/testdata/releases/<version>`. TestNewestReleaseKept
+   fails until it is there; TestUpgrade opens it in every later version
+   ([compatibility.md](compatibility.md)).
+3. Tag the commit `v<version>` and push the tag: release.yml builds,
+   tests and publishes the files, and the website is built again with
+   the new downloads and `latest.json`, which tells the desktop apps.
+
 ## The interface in other languages
 
 Both apps are written in English and shown in English, German or Korean,
