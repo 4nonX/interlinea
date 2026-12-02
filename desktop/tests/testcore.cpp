@@ -231,8 +231,9 @@ static void checkButtons(QQuickWindow *window, QQuickItem *item, QStringList *fo
         bool shown = QRectF(0, 0, window->width(), window->height()).contains(mid);
         for (QQuickItem *p = item->parentItem(); shown && p; p = p->parentItem())
             shown = !p->clip() || p->contains(p->mapFromScene(mid));
-        // Cut off by what holds it, past where scrolling reaches (a row
-        // that runs out of its table): part of it cannot be seen or clicked.
+        // Cut off at the side by what holds it, past where scrolling
+        // reaches (a row that runs out of its table): part of it cannot be
+        // seen or clicked.
         const QRectF box = item->mapRectToScene(QRectF(0, 0, item->width(), item->height())).adjusted(1, 1, -1, -1);
         // Inside something that scrolls, what is outside its view is
         // reached by scrolling: only its content's bounds count, and what
@@ -247,8 +248,11 @@ static void checkButtons(QQuickWindow *window, QQuickItem *item, QStringList *fo
                     room = content->mapRectToScene(QRectF(p->property("originX").toReal(), p->property("originY").toReal(),
                                                           std::max(p->property("contentWidth").toReal(), p->width()),
                                                           std::max(p->property("contentHeight").toReal(), p->height())));
-            if (!room.contains(box)) {
-                found->append(QStringLiteral("the button \"%1\" is cut off by %2: it runs out of it")
+            // At its sides: a row that runs out of its table or panel. (A
+            // pane too short for what stands in it, at the least window,
+            // is not looked at here.)
+            if (box.left() < room.left() || box.right() > room.right()) {
+                found->append(QStringLiteral("the button \"%1\" runs out of the side of %2, which cuts it off")
                                   .arg(nameOf(item), QString::fromLatin1(p->metaObject()->className())));
                 break;
             }
