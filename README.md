@@ -133,6 +133,7 @@ end of its address.
 | [Running a team server](docs/running.md) | HTTPS, reverse proxies, identity providers, backups, upgrades |
 | [Team server](docs/server.md) | sign-in, roles and permissions, the API at a glance |
 | [API reference](docs/api.md) | every route, also as OpenAPI at `/api/openapi.json` |
+| [What stays compatible](docs/compatibility.md) | the data, the API, the command line and the MCP endpoint from 1.0 on |
 | [Translation services and assistants](docs/integration.md) | machine translation, grammar services, MCP, access tokens |
 | [Languages](docs/languages.md) | the languages offered and what is checked for each |
 | [Desktop app](docs/desktop.md) | how the desktop app is built, its look and tests |

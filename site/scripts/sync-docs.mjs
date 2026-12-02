@@ -28,6 +28,7 @@ export const manual = [
   ['server', 'Team server'],
   ['integration', 'Translation services and assistants'],
   ['api', 'API reference'],
+  ['compatibility', 'What stays compatible'],
   ['development', 'Development'],
   ['desktop', 'Desktop app internals'],
 ];

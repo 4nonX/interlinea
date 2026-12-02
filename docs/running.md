@@ -231,6 +231,9 @@ works on it. The steps of each store's schema are recorded, and a test
 fails when a step that databases have already taken is changed: a change
 to the schema is always a new step.
 
+[compatibility.md](compatibility.md) says what each version promises to
+keep compatible.
+
 ## Sizing
 
 The server itself holds little in memory: the sign-in limits, the live
