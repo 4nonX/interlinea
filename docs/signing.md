@@ -32,7 +32,8 @@ project has to meet, among them:
 - a page titled "Code signing policy" on the project's website, linked from
   the home page and the download section, with the team roles, the
   attribution "Free code signing provided by SignPath.io, certificate by
-  SignPath Foundation" and the privacy statement;
+  SignPath Foundation" and the privacy statement (it is there:
+  interlinea.dev/code-signing, from `site/src/pages/code-signing.astro`);
 - the product name and version in the signed files' metadata, which
   `desktop/packaging/interlinea.rc.in` and the installer script set;
 - a person approving every signing request.

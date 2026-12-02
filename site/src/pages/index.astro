@@ -177,6 +177,8 @@ main > #workflow[data-moment]:not(.is-live) > .mo-pc__grid { align-self: center;
 }
 @media (max-width: 359px) { header.nav .nav__bar .nav__actions { display: none !important; } }
 
+.footer__policies { display: inline-flex; flex-wrap: wrap; gap: 0 var(--s-5); }
+
 /* Beside the questions, the help pages as they answer one. */
 .help-mock { display: grid; gap: 6px; margin-top: var(--s-6); padding: 14px; background: #fff; border-radius: var(--r-lg); color: var(--ink); text-decoration: none;
   box-shadow: 0 0 0 1px rgb(26 31 38 / .07), 0 24px 48px -30px rgb(20 50 120 / .35); transition: transform .18s cubic-bezier(.22,1,.36,1), box-shadow .18s; max-width: 440px; }
@@ -416,7 +418,7 @@ main > #workflow[data-moment]:not(.is-live) > .mo-pc__grid { align-self: center;
       <div class="group">
         <div class="section-head">
           <h2 id="download-h">Downloads for Windows, macOS and Linux</h2>
-          <p>Version {v}, free under the AGPL. The installers are not signed yet: the <a class="link" href="/docs/help/install/">install guide</a> shows the one extra click.</p>
+          <p>Version {v}, free under the AGPL. The installers are not signed yet: the <a class="link" href="/docs/help/install/">install guide</a> shows the one extra click. See the <a class="link" href="/code-signing/">code signing policy</a>.</p>
         </div>
         <div class="grid dl">
           <article class="card span-4 dl__card">
@@ -489,7 +491,7 @@ main > #workflow[data-moment]:not(.is-live) > .mo-pc__grid { align-self: center;
         <div class="span-2 footer__col"><h3>Project</h3><ul><li><a href={github}>Source code</a></li><li><a href={`${github}/blob/main/CHANGELOG.md`}>Changelog</a></li><li><a href={`${github}/blob/main/LICENSE`}>Licence</a></li></ul></div>
       </div>
       <div class="footer__legal">
-        <span>&copy; 2026 Dan Dreßen</span><a href="/privacy/">Privacy</a>
+        <span>&copy; 2026 Dan Dreßen</span><span class="footer__policies"><a href="/privacy/">Privacy</a><a href="/code-signing/">Code signing policy</a></span>
         <span class="t-small">Product names and logos are trademarks of their owners.</span>
       </div>
     </div>

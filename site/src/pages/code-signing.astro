@@ -1,0 +1,37 @@
+---
+import '@fontsource-variable/instrument-sans/wdth.css';
+const github = 'https://github.com/4nonX/interlinea';
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code signing policy: Interlinea</title>
+<meta name="description" content="How the programs of Interlinea releases are signed, by whom, and what they send.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f3f5f8">
+<style is:inline>
+body { margin: 0; background: #f3f5f8; color: #1a1f26; font: 400 17px/1.6 "Instrument Sans Variable", system-ui, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 64px 24px 96px; }
+a { color: #1a4aae; text-underline-offset: 3px; }
+h1 { font-weight: 500; font-size: 40px; line-height: 1.1; letter-spacing: -0.028em; margin: 32px 0 24px; }
+h2 { font-weight: 500; font-size: 22px; margin: 40px 0 8px; }
+.back { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; color: #1a1f26; text-decoration: none; }
+.back svg { width: 24px; height: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/"><svg viewBox="0 0 512 512" aria-hidden="true"><rect x="32" y="32" width="448" height="448" rx="112" fill="#1f5bd6"/><rect x="128" y="160" width="256" height="32" rx="16" fill="#fff"/><rect x="128" y="240" width="176" height="32" rx="16" fill="#fff" fill-opacity=".55"/><rect x="128" y="320" width="256" height="32" rx="16" fill="#fff"/></svg>Interlinea</a>
+  <h1>Code signing policy</h1>
+  <p>Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+  <p>The Windows programs of a release (the app, its core and the installer) are signed once SignPath Foundation has taken the project on; until then they are published unsigned, as each release's notes say. Only files built by the project's <a href={`${github}/blob/main/.github/workflows/release.yml`}>release workflow</a> on GitHub's own machines, from the source in <a href={github}>the repository</a>, are sent for signing, and each signing request is approved by hand.</p>
+  <h2>Team roles</h2>
+  <p>Committers and reviewers: <a href="https://github.com/4nonX">Dan Dreßen</a>, the repository's owner.</p>
+  <p>Approvers: <a href="https://github.com/4nonX">Dan Dreßen</a>.</p>
+  <h2>Privacy</h2>
+  <p>Interlinea will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it: signing in to a team server, turning on a translation service, or agreeing that the desktop app may ask which version is the newest. The <a href="/privacy/">privacy page</a> says more.</p>
+</main>
+</body>
+</html>
