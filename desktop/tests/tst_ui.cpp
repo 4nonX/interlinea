@@ -1,4 +1,5 @@
 #include "testcore.h"
+#include "colors.h"
 #include "updatecheck.h"
 
 #include <QJsonArray>
@@ -204,6 +205,28 @@ private slots:
         QCOMPARE(app.window->color(), QColor(dark ? QStringLiteral("#14171c") : QStringLiteral("#f3f5f8")));
         QCOMPARE(app.get(QStringLiteral("appearance:system"), "description").toString(),
                  dark ? QStringLiteral("Dark now, as the system is set.") : QStringLiteral("Light now, as the system is set."));
+
+        // More contrast: black on white, white on black in dark, also in
+        // what the C++ side draws (tags and marks in segments).
+        QVERIFY(app.click(QStringLiteral("appearance:light")));
+        QVERIFY(app.click(QStringLiteral("contrast")));
+        QTRY_VERIFY(app.backend.contrast());
+        QCOMPARE(QSettings().value(QStringLiteral("interface/contrast")).toString(), QStringLiteral("on"));
+        QTRY_COMPARE(app.window->color(), QColor(QStringLiteral("#ffffff")));
+        QCOMPARE(Theme::color("text"), QColor(QStringLiteral("#000000")));
+        QVERIFY(app.get(QStringLiteral("contrast"), "checked").toBool());
+        QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window)));
+        app.shot(QStringLiteral("contrast-light"));
+        QVERIFY(app.click(QStringLiteral("appearance:dark")));
+        QTRY_COMPARE(app.window->color(), QColor(QStringLiteral("#000000")));
+        QCOMPARE(Theme::color("text"), QColor(QStringLiteral("#ffffff")));
+        app.shot(QStringLiteral("contrast-dark"));
+        QVERIFY(app.click(QStringLiteral("contrast")));
+        QTRY_VERIFY(!app.backend.contrast());
+        QCOMPARE(QSettings().value(QStringLiteral("interface/contrast")).toString(), QStringLiteral("off"));
+        QTRY_COMPARE(app.window->color(), QColor(QStringLiteral("#14171c")));
+        QSettings().remove(QStringLiteral("interface/contrast"));
+        QSettings().remove(QStringLiteral("interface/appearance"));
     }
 
     void newVersions()

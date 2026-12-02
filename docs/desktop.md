@@ -99,9 +99,13 @@ computer only and not notarized, so both systems warn on the first start;
 [signing.md](signing.md) says what the workflow does once the
 certificates are there.
 
+Settings, Appearance, has More contrast: black on white or white on
+black, solid borders, a wider focus ring and colours that keep 7:1
+against their ground. On Windows it follows the system's high contrast
+setting until it is chosen.
+
 Not done yet: a review with NVDA, VoiceOver and Orca by people who use
-them every day, a variant for the system's high contrast setting, and a
-Flatpak.
+them every day, and a Flatpak.
 
 ## Look
 

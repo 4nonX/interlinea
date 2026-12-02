@@ -21,4 +21,8 @@ void setContextRule(const QString &rule);
 // Light or dark: "light", "dark", or empty to follow the system.
 QString appearance();
 void setAppearance(const QString &appearance);
+// More contrast: "on", "off", or empty to follow the system's high
+// contrast setting (where the app can read it: Windows).
+QString contrast();
+void setContrast(const QString &contrast);
 }

@@ -2,9 +2,6 @@
 
 #include "apiclient.h"
 #include "colors.h"
-#include "updatecheck.h"
-
-#include <QTimer>
 #include "connectionmanager.h"
 #include "documentpreview.h"
 #include "eventfeed.h"
@@ -14,6 +11,7 @@
 #include "roles.h"
 #include "secretstore.h"
 #include "segmentcontent.h"
+#include "updatecheck.h"
 #include "words.h"
 
 #include <QCoreApplication>
@@ -29,6 +27,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QTimer>
 #include <QKeySequence>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -37,6 +36,8 @@
 #include <QStyleHints>
 #include <QUrl>
 #include <QUrlQuery>
+
+#include <functional>
 
 namespace {
 
@@ -159,10 +160,35 @@ void Backend::setInstance(Backend *b)
     g_backend = b;
 }
 
+namespace {
+// Calls back when the application's palette changes, as it does when the
+// system's high contrast setting is turned on or off.
+class PaletteWatch : public QObject {
+public:
+    PaletteWatch(QObject *parent, std::function<void()> changed)
+        : QObject(parent), m_changed(std::move(changed))
+    {
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *e) override
+    {
+        if (watched == qGuiApp && e->type() == QEvent::ApplicationPaletteChange)
+            m_changed();
+        return false;
+    }
+
+private:
+    std::function<void()> m_changed;
+};
+} // namespace
+
 Backend::Backend(ConnectionManager *manager, QObject *parent)
     : QObject(parent), m_manager(manager)
 {
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Backend::darkChanged);
+    // The system's high contrast setting changes the system's colours.
+    qGuiApp->installEventFilter(new PaletteWatch(this, [this] { emit contrastChanged(); }));
     // A while after the start, not to slow it.
     m_updates = new UpdateCheck(this);
     QTimer::singleShot(3000, m_updates, &UpdateCheck::start);
@@ -574,6 +600,29 @@ void Backend::setAppearance(const QString &appearance)
 bool Backend::dark() const
 {
     return Theme::dark();
+}
+
+QString Backend::contrastChoice() const
+{
+    return Options::contrast();
+}
+
+void Backend::setContrastChoice(const QString &choice)
+{
+    if (choice == Options::contrast())
+        return;
+    Options::setContrast(choice);
+    emit contrastChanged();
+}
+
+bool Backend::contrast() const
+{
+    return Theme::contrast();
+}
+
+bool Backend::systemContrast() const
+{
+    return Theme::systemContrast();
 }
 
 // The window frame and the system's own dialogs follow where the system

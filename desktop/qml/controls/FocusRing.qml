@@ -12,6 +12,6 @@ Rectangle {
     radius: radius_
     color: "transparent"
     border.color: Theme.accent
-    border.width: 2
+    border.width: Theme.focusWidth
     z: 10
 }

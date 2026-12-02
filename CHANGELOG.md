@@ -14,6 +14,10 @@ takes its notes from its section here.
   newest and says at the top of the window when a newer one is out, with
   its download and what changed. Nothing about you or your work is sent.
   Settings, About Interlinea, turns it on or off and checks at once.
+- Desktop app: More contrast in Settings, Appearance: black on white or
+  white on black, solid borders, a wider focus ring, colours that keep
+  7:1 against their ground. On Windows it follows the system's high
+  contrast setting until chosen.
 
 ## [0.6.2] - 2026-11-30
 

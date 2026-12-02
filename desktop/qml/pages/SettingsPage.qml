@@ -208,6 +208,16 @@ Page {
                 onClicked: Backend.appearance = "dark"
             }
         }
+        ChoiceCheck {
+            objectName: "contrast"
+            Layout.fillWidth: true
+            text: qsTr("More contrast")
+            description: Backend.contrastChoice === "" && Backend.systemContrast
+                         ? qsTr("On now, as the system's high contrast setting is on. Black on white or white on black, with solid borders and a wider focus ring.")
+                         : qsTr("Black on white or white on black, with solid borders and a wider focus ring.")
+            checked: Backend.contrast
+            onToggled: Backend.contrastChoice = checked ? "on" : "off"
+        }
     }
 
     // Your name.

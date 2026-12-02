@@ -53,6 +53,12 @@ class Backend : public QObject {
     Q_PROPERTY(QString appearance READ appearance WRITE setAppearance NOTIFY appearanceChanged)
     // Whether the dark colours are shown: the choice, or else the system's.
     Q_PROPERTY(bool dark READ dark NOTIFY darkChanged)
+    // More contrast: "on", "off", or empty to follow the system.
+    Q_PROPERTY(QString contrastChoice READ contrastChoice WRITE setContrastChoice NOTIFY contrastChanged)
+    // Whether the colours of more contrast are shown.
+    Q_PROPERTY(bool contrast READ contrast NOTIFY contrastChanged)
+    // Whether the system's high contrast setting is on (Windows).
+    Q_PROPERTY(bool systemContrast READ systemContrast NOTIFY contrastChanged)
     // Whether a newer version is out (UpdateCheck).
     Q_PROPERTY(QObject *updates READ updates CONSTANT)
 public:
@@ -68,6 +74,10 @@ public:
     bool gitWords() const;
     QString appearance() const;
     bool dark() const;
+    QString contrastChoice() const;
+    void setContrastChoice(const QString &choice);
+    bool contrast() const;
+    bool systemContrast() const;
     QObject *updates() const;
     void setAppearance(const QString &appearance);
     // Shows the kept choice of light or dark; called once at start.
@@ -209,6 +219,7 @@ signals:
     void gitWordsChanged();
     void appearanceChanged();
     void darkChanged();
+    void contrastChanged();
     void probed(const QString &url, const QVariantMap &info);
     void signedIn(const QString &url, const QString &connectionId, const QVariantMap &error);
     // A connection's live feed: type is "project", "memory", "termbase",

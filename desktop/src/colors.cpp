@@ -6,6 +6,10 @@
 #include <QPalette>
 #include <QStyleHints>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 namespace {
 
 struct Tokens {
@@ -25,9 +29,39 @@ const Tokens darkTokens{"#14171c", "#1a1e24", "#1e232a", "#232931", "#2f3640", "
                   "#5fd08f", "#1c3326", "#f0c060", "#3a2f17", "#3d1f1d", "#b7a9ff", "#2a2545", "#2a3038", "#1d2636",
                   "#1f2a40", "#4e6fb0", "#6b5a1f", "#2e2a45", "#2f3640", "#2f3640"};
 
+// More contrast (Theme.qml has the same): black on white or white on black,
+// solid borders, colours that keep 7:1 against their ground.
+const Tokens contrastLight{"#ffffff", "#ffffff", "#ffffff", "#ffffff", "#000000", "#000000", "#000000", "#000000", "#303030",
+                           "#0037a6", "#002a80", "#e6ecfa", "#00247a", "#ffffff", "#8a0000",
+                           "#00451c", "#e9f5ee", "#5c3a00", "#fff4d6", "#fde9e7", "#2e1f8a", "#f1eefc", "#595959", "#e6ecfa",
+                           "#e6ecfa", "#0037a6", "#ffd54a", "#ece6fa", "#000000", "#000000"};
+const Tokens contrastDark{"#000000", "#000000", "#000000", "#0a0a0a", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#d9d9d9",
+                          "#8fb8ff", "#b3d0ff", "#0d1f40", "#cfe0ff", "#000000", "#ff9e9e",
+                          "#7dffb0", "#00230f", "#ffd666", "#2b1f00", "#330000", "#d4c9ff", "#1b1340", "#a6a6a6", "#0d1f40",
+                          "#0d1f40", "#8fb8ff", "#806000", "#241a40", "#ffffff", "#ffffff"};
+
 } // namespace
 
 namespace Theme {
+
+bool systemContrast()
+{
+#ifdef Q_OS_WIN
+    HIGHCONTRASTW hc{};
+    hc.cbSize = sizeof(hc);
+    if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0))
+        return (hc.dwFlags & HCF_HIGHCONTRASTON) != 0;
+#endif
+    return false;
+}
+
+bool contrast()
+{
+    const QString chosen = Options::contrast();
+    if (!chosen.isEmpty())
+        return chosen == QLatin1String("on");
+    return systemContrast();
+}
 
 bool dark()
 {
@@ -43,7 +77,7 @@ bool dark()
 
 QColor color(const char *name)
 {
-    const Tokens &t = dark() ? darkTokens : light;
+    const Tokens &t = contrast() ? (dark() ? contrastDark : contrastLight) : dark() ? darkTokens : light;
     const std::pair<const char *, const char *> all[] = {
         {"bg", t.bg},           {"surface", t.surface},     {"surface2", t.surface2},   {"border", t.border},
         {"borderStrong", t.borderStrong}, {"text", t.text}, {"text2", t.text2},         {"text3", t.text3},

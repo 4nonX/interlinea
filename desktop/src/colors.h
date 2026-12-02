@@ -7,6 +7,11 @@
 // or writes as HTML (tags, marks in segments).
 namespace Theme {
 bool dark();
+// More contrast: chosen in Settings, or else the system's high contrast
+// setting (Windows).
+bool contrast();
+// Whether the system's high contrast setting is on, where it can be read.
+bool systemContrast();
 // A colour by its web name ("ok", "warnBg", "accent", ...).
 QColor color(const char *name);
 }

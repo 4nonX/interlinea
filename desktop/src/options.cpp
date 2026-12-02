@@ -59,4 +59,18 @@ void setAppearance(const QString &appearance)
         QSettings().remove(QStringLiteral("interface/appearance"));
 }
 
+QString contrast()
+{
+    const QString c = QSettings().value(QStringLiteral("interface/contrast")).toString();
+    return c == QLatin1String("on") || c == QLatin1String("off") ? c : QString();
+}
+
+void setContrast(const QString &contrast)
+{
+    if (contrast == QLatin1String("on") || contrast == QLatin1String("off"))
+        QSettings().setValue(QStringLiteral("interface/contrast"), contrast);
+    else
+        QSettings().remove(QStringLiteral("interface/contrast"));
+}
+
 } // namespace Options
