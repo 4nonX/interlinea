@@ -18,6 +18,9 @@ takes its notes from its section here.
 - The only file a project has to translate cannot be removed (a project
   needs one). Its Remove button now says so, and how to replace it,
   instead of failing.
+- Desktop app: in a narrow window, a term's status and its Edit and
+  Remove buttons ran out of the entry's side. The term now wraps and
+  leaves them their room.
 
 ### Tests
 

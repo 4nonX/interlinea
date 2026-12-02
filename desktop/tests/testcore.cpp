@@ -186,7 +186,7 @@ static QString reachNow(QQuickItem *item, QPointF *at)
     const QPointF mid = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
     *at = mid;
     if (!QRectF(0, 0, window->width(), window->height()).contains(mid))
-        return QStringLiteral("its middle is out of the window");
+        return QStringLiteral("its middle (%1, %2) is out of the window (%3 by %4)").arg(mid.x()).arg(mid.y()).arg(window->width()).arg(window->height());
     for (QQuickItem *p = item->parentItem(); p; p = p->parentItem())
         if (p->clip() && !p->contains(p->mapFromScene(mid))) {
             const QRectF r = p->mapRectToScene(QRectF(0, 0, p->width(), p->height()));
@@ -218,6 +218,9 @@ QString pointerReach(QQuickItem *item, QPointF *at)
         QTest::qWait(why.isEmpty() && clock.elapsed() == 0 ? 0 : 30);
         if (!held)
             return QStringLiteral("gone");
+        // The page may still be laying itself out (a window just resized):
+        // scrolled again to where the item is now, as a person would.
+        bringIntoView(held);
         why = reachNow(held, at);
     } while (!why.isEmpty() && why != QLatin1String("disabled") && why != QLatin1String("not shown") && clock.elapsed() < 2000);
     return why;

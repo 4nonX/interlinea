@@ -44,8 +44,11 @@ Rectangle {
         x: Theme.s3; y: Theme.s3
         width: parent.width - 2 * Theme.s3
         spacing: Theme.s2
+        // As wide as the term, never wider: its text wraps to leave the
+        // status and buttons their room.
         RowLayout {
             visible: !item.editing
+            Layout.fillWidth: true
             spacing: Theme.s2
             Txt {
                 Layout.fillWidth: true
@@ -97,8 +100,10 @@ Rectangle {
         }
         ColumnLayout {
             visible: item.editing
+            Layout.fillWidth: true
             spacing: Theme.s1
             RowLayout {
+                Layout.fillWidth: true
                 spacing: Theme.s1
                 TextField {
                     id: draft
