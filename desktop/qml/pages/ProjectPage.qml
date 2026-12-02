@@ -382,8 +382,6 @@ Item {
                         // where the column is narrow.
                         Flow {
                             spacing: Theme.s1
-                            // As tall as its lines, for the row to hold them.
-                            implicitHeight: childrenRect.height
                             Button {
                                 kind: "quiet"; small: true; iconName: "download"
                                 text: qsTr("Original")

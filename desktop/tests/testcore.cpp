@@ -188,8 +188,11 @@ static QString reachNow(QQuickItem *item, QPointF *at)
     if (!QRectF(0, 0, window->width(), window->height()).contains(mid))
         return QStringLiteral("its middle is out of the window");
     for (QQuickItem *p = item->parentItem(); p; p = p->parentItem())
-        if (p->clip() && !p->contains(p->mapFromScene(mid)))
-            return QStringLiteral("its middle is cut off by %1").arg(nameOf(p));
+        if (p->clip() && !p->contains(p->mapFromScene(mid))) {
+            const QRectF r = p->mapRectToScene(QRectF(0, 0, p->width(), p->height()));
+            return QStringLiteral("its middle (%1, %2) is cut off by %3 (%4, %5 to %6, %7)")
+                .arg(mid.x()).arg(mid.y()).arg(nameOf(p)).arg(r.left()).arg(r.top()).arg(r.right()).arg(r.bottom());
+        }
     QQuickItem *hit = topAt(window->contentItem(), mid);
     if (hit == item || (hit && item->isAncestorOf(hit)))
         return QString();
