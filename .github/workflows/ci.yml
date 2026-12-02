@@ -93,7 +93,15 @@ jobs:
       - name: the image starts and answers
         run: |
           docker run -d --name il -p 8080:8080 -e INTERLINEA_ADMIN_USER=admin -e INTERLINEA_ADMIN_PASSWORD='a long enough password' interlinea-server:ci
-          for i in $(seq 1 60); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          # Up to a minute to answer; a container that stopped fails at once
+          # (its log is in the next step).
+          up=
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/healthz; then up=1; break; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' il)" != true ]; then echo "the container stopped"; exit 1; fi
+            sleep 1
+          done
+          [ -n "$up" ] || { echo "the server did not answer within a minute"; exit 1; }
           curl -fsS http://localhost:8080/api/server | grep -q '"name":"Interlinea"'
           curl -fsS -X POST -H 'Content-Type: application/json' -d '{"username":"admin","password":"a long enough password"}' http://localhost:8080/api/auth/password | grep -q '"token":"il_'
           curl -fsS http://localhost:8080/ | grep -qi '<html'
@@ -192,7 +200,18 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           go build -o bin/interlinea-server ./cmd/interlinea-server
+          # The server's log goes into this step's; it is stopped however
+          # the tests end, and a server that stopped or never answered
+          # fails the step before the tests start.
           INTERLINEA_ADMIN_USER=anna INTERLINEA_ADMIN_PASSWORD='a long enough password' bin/interlinea-server -addr 127.0.0.1:18080 -data "$RUNNER_TEMP/team" &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18080/healthz && break; sleep 1; done
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          up=
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/healthz; then up=1; break; fi
+            kill -0 "$server" 2>/dev/null || { echo "the team server stopped"; exit 1; }
+            sleep 1
+          done
+          [ -n "$up" ] || { echo "the team server did not answer within 30 seconds"; exit 1; }
           INTERLINEA_TEAM_SERVER=http://127.0.0.1:18080 INTERLINEA_TEAM_USER=anna INTERLINEA_TEAM_PASSWORD='a long enough password' \
             ctest --test-dir build/desktop -C Release -R endtoend --output-on-failure
