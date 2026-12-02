@@ -180,9 +180,10 @@ jobs:
 
   desktop-linux:
     needs: [version, dictionaries]
-    # The oldest supported Ubuntu: an AppImage runs on systems as new as
-    # the one it was built on, or newer. On Intel and AMD processors, and
-    # on ARM ones (a Raspberry Pi 5, ARM laptops and servers).
+    # The oldest Ubuntu Qt's own files run on: an AppImage runs on
+    # systems as new as the one it was built on, or newer. On Intel and
+    # AMD processors 22.04; on ARM ones 24.04, as Qt's files for ARM need
+    # its C library (glibc 2.38).
     strategy:
       fail-fast: false
       matrix:
@@ -192,7 +193,7 @@ jobs:
             qt-host: linux
             qt-arch: linux_gcc_64
           - arch: aarch64
-            runner: ubuntu-22.04-arm
+            runner: ubuntu-24.04-arm
             qt-host: linux_arm64
             qt-arch: linux_gcc_arm64
     runs-on: ${{ matrix.runner }}

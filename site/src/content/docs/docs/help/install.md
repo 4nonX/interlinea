@@ -40,9 +40,10 @@ On macOS 14 and earlier, a right click on the app in Applications and
 ## Linux
 
 Download `Interlinea-<version>-linux-x86_64.AppImage`, or on an ARM
-processor (a Raspberry Pi 5, an ARM laptop)
-`Interlinea-<version>-linux-aarch64.AppImage`, which the releases after
-0.6.2 have. Make it executable and start it:
+processor `Interlinea-<version>-linux-aarch64.AppImage`, which the
+releases after 0.6.2 have. The one for x86-64 runs on Ubuntu 22.04,
+Debian 12 or newer; the one for ARM on Ubuntu 24.04, Debian 13 (as
+Raspberry Pi OS based on it) or newer. Make it executable and start it:
 
 ```sh
 chmod +x Interlinea-*-linux-*.AppImage
