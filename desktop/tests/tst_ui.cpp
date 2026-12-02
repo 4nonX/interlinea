@@ -240,12 +240,13 @@ private slots:
 
         // What interlinea.dev answers, here from a file.
         const QString latest = m_tmp.filePath(QStringLiteral("latest.json"));
-        const auto answer = [&latest](const QByteArray &json) {
+        const auto write = [&latest](const QByteArray &bytes) {
             QFile f(latest);
             QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
-            f.write(json);
+            f.write(bytes);
         };
-        answer(R"j({"version":"0.7.0","date":"2026-12-20","notes":"https://github.com/4nonX/interlinea/releases/tag/v0.7.0","download":"https://interlinea.dev/#download"})j");
+        const auto answer = [&write](const QJsonObject &json) { write(QJsonDocument(json).toJson()); };
+        answer({{"version", "0.7.0"}, {"date", "2026-12-20"}, {"notes", "https://github.com/4nonX/interlinea/releases/tag/v0.7.0"}, {"download", "https://interlinea.dev/#download"}});
         qunsetenv("INTERLINEA_UPDATES");
         qputenv("INTERLINEA_UPDATES_URL", QUrl::fromLocalFile(latest).toString().toUtf8());
         const QString version = QCoreApplication::applicationVersion();
@@ -286,13 +287,13 @@ private slots:
             QCOMPARE(app.get(QStringLiteral("updatesState"), "text").toString(), QStringLiteral("Interlinea 0.7.0 is out."));
 
             // An answer that names no version is a problem, said in Settings.
-            answer("<html>not here</html>");
+            write("<html>not here</html>");
             QVERIFY(app.click(QStringLiteral("checkUpdates")));
             QTRY_COMPARE(app.get(QStringLiteral("updatesState"), "text").toString(),
                          QStringLiteral("The newest version could not be found out: the answer did not name one."));
 
             // The same version as this one.
-            answer(R"j({"version":"0.6.2","notes":"javascript:alert(1)","download":"http://example.com/x"})j");
+            answer({{"version", "0.6.2"}, {"notes", "javascript:alert(1)"}, {"download", "http://example.com/x"}});
             QVERIFY(app.click(QStringLiteral("checkUpdates")));
             QTRY_COMPARE(app.get(QStringLiteral("updatesState"), "text").toString(), QStringLiteral("This is the newest version."));
             // Only web addresses over HTTPS are kept to be opened.
@@ -301,7 +302,7 @@ private slots:
             QVERIFY(!app.get(QStringLiteral("newVersion"), "visible").toBool());
 
             // Turned off, nothing more is asked or shown.
-            answer(R"j({"version":"0.8.0"})j");
+            answer({{"version", "0.8.0"}});
             QVERIFY(app.click(QStringLiteral("updatesCheck")));
             QTRY_COMPARE(QSettings().value(QStringLiteral("updates/check")).toString(), QStringLiteral("off"));
             updates->checkNow();
