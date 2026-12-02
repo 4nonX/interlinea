@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QKeyEvent>
+#include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
@@ -203,13 +204,18 @@ static QString reachNow(QQuickItem *item, QPointF *at)
 
 QString pointerReach(QQuickItem *item, QPointF *at)
 {
+    // The waits let the app run: the item may be destroyed meanwhile (a
+    // row made again when its list changes), and is then not used again.
+    QPointer<QQuickItem> held(item);
     bringIntoView(item);
     QString why;
     QElapsedTimer clock;
     clock.start();
     do {
         QTest::qWait(why.isEmpty() && clock.elapsed() == 0 ? 0 : 30);
-        why = reachNow(item, at);
+        if (!held)
+            return QStringLiteral("gone");
+        why = reachNow(held, at);
     } while (!why.isEmpty() && why != QLatin1String("disabled") && why != QLatin1String("not shown") && clock.elapsed() < 2000);
     return why;
 }
@@ -277,7 +283,9 @@ static void checkTips(QQuickItem *item, QStringList *found)
 
 QString hoverProblems(QQuickWindow *window)
 {
-    QList<QQuickItem *> parts;
+    // Held weakly: hovering one part lets the app run, which may remove
+    // another.
+    QList<QPointer<QQuickItem>> parts;
     std::function<void(QQuickItem *)> collect = [&](QQuickItem *item) {
         if (!item->isVisible() || item->opacity() <= 0.0)
             return;
@@ -291,22 +299,24 @@ QString hoverProblems(QQuickWindow *window)
     };
     collect(window->contentItem());
     QStringList found;
-    for (QQuickItem *part : parts) {
+    for (const QPointer<QQuickItem> &part : parts) {
         QPointF at;
-        if (!pointerReach(part, &at).isEmpty())
+        if (!part || !pointerReach(part, &at).isEmpty())
             continue;
         QTest::mouseMove(window, at.toPoint());
         QObject *tip = nullptr;
         QElapsedTimer clock;
         clock.start();
-        while (!tip && clock.elapsed() < 1500) {
+        while (part && !tip && clock.elapsed() < 1500) {
             QTest::qWait(50);
+            if (!part)
+                break;
             for (QObject *o : part->children())
                 if (o->inherits("QQuickToolTip") && o->property("opened").toBool())
                     tip = o;
         }
-        if (!tip)
-            continue; // a tip shown only at times (a part disabled, nothing to say)
+        if (!part || !tip)
+            continue; // gone, or a tip shown only at times (a part disabled, nothing to say)
         QQuickItem *hit = topAt(window->contentItem(), at);
         if (hit != part && !(hit && part->isAncestorOf(hit)))
             found << QStringLiteral("hovered, \"%1\" is covered by %2: a click there goes to it")
@@ -601,13 +611,15 @@ bool QmlApp::click(QObject *button) const
     auto *item = qobject_cast<QQuickItem *>(button);
     if (!item || !button->property("enabled").toBool() || !button->property("visible").toBool())
         return false;
+    const QString name = nameOf(button);
+    QPointer<QQuickItem> held(item);
     QPointF at;
     const QString why = pointerReach(item, &at);
-    if (!why.isEmpty()) {
-        qWarning().noquote() << QStringLiteral("cannot click \"%1\": %2").arg(nameOf(button), why);
+    if (!why.isEmpty() || !held) {
+        qWarning().noquote() << QStringLiteral("cannot click \"%1\": %2").arg(name, why.isEmpty() ? QStringLiteral("gone") : why);
         return false;
     }
-    QTest::mouseClick(item->window(), Qt::LeftButton, Qt::NoModifier, at.toPoint());
+    QTest::mouseClick(held->window(), Qt::LeftButton, Qt::NoModifier, at.toPoint());
     QTest::qWait(10);
     return true;
 }
@@ -620,7 +632,19 @@ bool QmlApp::clickable(const QString &name) const
 
 bool QmlApp::click(const QString &name) const
 {
-    return click(find(name));
+    // By name, a part made again while the click waited (a row of a list
+    // that changed) is looked up again, as a person would find it again.
+    QElapsedTimer clock;
+    clock.start();
+    for (;;) {
+        QObject *b = find(name);
+        QPointer<QObject> held(b);
+        if (click(b))
+            return true;
+        if (!b || held || clock.elapsed() > 3000)
+            return false;
+        QTest::qWait(30);
+    }
 }
 
 bool QmlApp::type(QObject *field, const QString &text, bool clear) const
