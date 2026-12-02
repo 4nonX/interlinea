@@ -234,18 +234,26 @@ static void checkButtons(QQuickWindow *window, QQuickItem *item, QStringList *fo
         // Cut off by what holds it, past where scrolling reaches (a row
         // that runs out of its table): part of it cannot be seen or clicked.
         const QRectF box = item->mapRectToScene(QRectF(0, 0, item->width(), item->height())).adjusted(1, 1, -1, -1);
+        // Inside something that scrolls, what is outside its view is
+        // reached by scrolling: only its content's bounds count, and what
+        // holds the scrolling part clips its view, not the button.
         for (QQuickItem *p = item->parentItem(); p; p = p->parentItem()) {
-            if (!p->clip())
+            const bool scrolls = p->inherits("QQuickFlickable");
+            if (!p->clip() && !scrolls)
                 continue;
             QRectF room = p->mapRectToScene(QRectF(0, 0, p->width(), p->height()));
-            if (p->inherits("QQuickFlickable"))
+            if (scrolls)
                 if (auto *content = p->property("contentItem").value<QQuickItem *>())
-                    room = content->mapRectToScene(QRectF(0, 0, p->property("contentWidth").toReal(), p->property("contentHeight").toReal()));
+                    room = content->mapRectToScene(QRectF(p->property("originX").toReal(), p->property("originY").toReal(),
+                                                          std::max(p->property("contentWidth").toReal(), p->width()),
+                                                          std::max(p->property("contentHeight").toReal(), p->height())));
             if (!room.contains(box)) {
                 found->append(QStringLiteral("the button \"%1\" is cut off by %2: it runs out of it")
                                   .arg(nameOf(item), QString::fromLatin1(p->metaObject()->className())));
                 break;
             }
+            if (scrolls)
+                break;
         }
         if (shown) {
             QQuickItem *hit = topAt(window->contentItem(), mid);
