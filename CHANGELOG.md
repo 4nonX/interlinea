@@ -7,6 +7,23 @@ takes its notes from its section here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop app: removing a file from a project asked its question in the
+  file's row, where a long file name pushed the answer's buttons out of
+  the table: they could not be seen or clicked. A question with no room
+  where its button is now opens beside it, everywhere the app asks
+  before it acts, and the buttons of a row go onto more lines in a
+  narrow window.
+- The only file a project has to translate cannot be removed (a project
+  needs one). Its Remove button now says so, and how to replace it,
+  instead of failing.
+
+### Tests
+
+- The desktop tests flag a button cut off by what holds it, and take the
+  steps that ask first with real clicks on the answer.
+
 ## [0.7.1] - 2026-12-02
 
 ### Fixed

@@ -116,6 +116,7 @@ export function ConfirmButton({
   small = true,
   action = tl("Remove"),
   plain = false,
+  refusal,
 }: {
   label: ReactNode;
   confirm: string;
@@ -126,6 +127,8 @@ export function ConfirmButton({
   action?: string;
   /** The step takes nothing away: asked in plain colours, not in red. */
   plain?: boolean;
+  /** Why the step cannot be taken now: said instead of the question, with OK. */
+  refusal?: string;
 }) {
   const [asking, setAsking] = useState(false);
   const yes = useRef<HTMLButtonElement>(null);
@@ -142,6 +145,15 @@ export function ConfirmButton({
       >
         {label}
       </button>
+    );
+  if (refusal)
+    return (
+      <span className="confirm confirm-plain" role="group" aria-label={refusal}>
+        <span className="confirm-text">{refusal}</span>
+        <button ref={yes} type="button" className="btn btn-quiet btn-small" onClick={() => setAsking(false)}>
+          {tl("OK")}
+        </button>
+      </span>
     );
   return (
     <span className={plain ? "confirm confirm-plain" : "confirm"} role="group" aria-label={confirm}>

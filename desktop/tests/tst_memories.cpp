@@ -228,16 +228,8 @@ private slots:
                     return true;
             return false;
         }(), 10000);
-        QObject *del = app.find(QStringLiteral("deleteUnit:") + tagged.value("id").toString());
-        QVERIFY(del);
-        // Its button asks; the question's own button deletes.
-        QObject *ask = nullptr;
-        for (QObject *c : del->findChildren<QObject *>())
-            if (c->inherits("QQuickAbstractButton") && c->property("visible").toBool() && !ask)
-                ask = c;
-        QVERIFY(app.click(ask));
-        QTRY_VERIFY(del->property("asking").toBool());
-        QMetaObject::invokeMethod(del, "confirmed");
+        // Its button asks; the question's own button deletes, both clicked.
+        QVERIFY(app.confirm(QStringLiteral("deleteUnit:") + tagged.value("id").toString()));
         QTRY_COMPARE_WITH_TIMEOUT(app.notice(), QStringLiteral("Deleted the unit"), 10000);
         QVERIFY(!waitFor(app.api()->get(QStringLiteral("/api/memories/M/units/") + tagged.value("id").toString())).ok());
     }

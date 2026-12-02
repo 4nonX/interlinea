@@ -378,10 +378,10 @@ Item {
                                 }
                             }
                         }
-                        // What can be saved or taken away.
-                        RowLayout {
+                        // What can be saved or taken away: onto more lines
+                        // where the column is narrow.
+                        Flow {
                             spacing: Theme.s1
-                            Item { Layout.fillWidth: true }
                             Button {
                                 kind: "quiet"; small: true; iconName: "download"
                                 text: qsTr("Original")
@@ -412,6 +412,7 @@ Item {
                                 }
                             }
                             ConfirmButton {
+                                objectName: "removeFile:" + frow.fname
                                 visible: project.manages
                                 text: qsTr("Remove")
                                 iconName: "trash"
@@ -419,6 +420,10 @@ Item {
                                 accessibleName: Fmt.fill(qsTr("Remove {file}"), { file: frow.fname })
                                 question: project.local ? Fmt.fill(qsTr("Remove {file} with its translations?"), { file: frow.fname })
                                                         : Fmt.fill(qsTr("Remove {file} with its translations and the work given out in it, for everyone?"), { file: frow.fname })
+                                // A project keeps a file to translate.
+                                refusal: frow.role === "translatable" && filesPanel.files.filter(f => f.role === "translatable").length === 1
+                                         ? qsTr("This is the project's only file to translate, and a project needs one. Add the file that replaces it first, or delete the project in its settings.")
+                                         : ""
                                 onConfirmed: project.removeFile(frow.fname)
                             }
                         }

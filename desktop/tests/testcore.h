@@ -75,6 +75,9 @@ public:
     // Whether a button is there to be clicked.
     bool clickable(const QString &name) const;
     bool click(QObject *button) const;
+    // Takes the step of a ConfirmButton: its button, then the answer to
+    // its question, both clicked. False if either cannot be clicked.
+    bool confirm(const QString &name) const;
     // Types into a field, key by key, as a person does: what it does
     // while typing (onTextEdited) happens. clear empties it first.
     bool type(QObject *field, const QString &text, bool clear = true) const;

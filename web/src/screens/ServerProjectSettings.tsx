@@ -348,6 +348,11 @@ function ServerFiles({ project, onChanged }: { project: ServerProject; onChanged
               }
               confirm={tl("Remove {name} with its translations and the work given out in it, for everyone?", { name: f.name })}
               action={tl("Remove")}
+              refusal={
+                f.role === "translatable" && s.files.filter((x) => x.role === "translatable").length === 1
+                  ? tl("This is the project's only file to translate, and a project needs one. Add the file that replaces it first, or delete the project in its settings.")
+                  : undefined
+              }
               onConfirm={() =>
                 void r.api!.removeFile(project.id, f.name, project.version).then(
                   async () => {

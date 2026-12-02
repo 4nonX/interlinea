@@ -231,6 +231,22 @@ static void checkButtons(QQuickWindow *window, QQuickItem *item, QStringList *fo
         bool shown = QRectF(0, 0, window->width(), window->height()).contains(mid);
         for (QQuickItem *p = item->parentItem(); shown && p; p = p->parentItem())
             shown = !p->clip() || p->contains(p->mapFromScene(mid));
+        // Cut off by what holds it, past where scrolling reaches (a row
+        // that runs out of its table): part of it cannot be seen or clicked.
+        const QRectF box = item->mapRectToScene(QRectF(0, 0, item->width(), item->height())).adjusted(1, 1, -1, -1);
+        for (QQuickItem *p = item->parentItem(); p; p = p->parentItem()) {
+            if (!p->clip())
+                continue;
+            QRectF room = p->mapRectToScene(QRectF(0, 0, p->width(), p->height()));
+            if (p->inherits("QQuickFlickable"))
+                if (auto *content = p->property("contentItem").value<QQuickItem *>())
+                    room = content->mapRectToScene(QRectF(0, 0, p->property("contentWidth").toReal(), p->property("contentHeight").toReal()));
+            if (!room.contains(box)) {
+                found->append(QStringLiteral("the button \"%1\" is cut off by %2: it runs out of it")
+                                  .arg(nameOf(item), QString::fromLatin1(p->metaObject()->className())));
+                break;
+            }
+        }
         if (shown) {
             QQuickItem *hit = topAt(window->contentItem(), mid);
             // The shade a modal dialog lays over the rest of the window
@@ -628,6 +644,36 @@ bool QmlApp::clickable(const QString &name) const
 {
     QObject *b = find(name);
     return b && b->property("enabled").toBool() && b->property("visible").toBool();
+}
+
+bool QmlApp::confirm(const QString &name) const
+{
+    // A ConfirmButton: its button asks, and the question's own button (in
+    // its place, or in the popup where its place has no room) answers, both
+    // clicked as a person would.
+    QObject *c = find(name);
+    if (!c || !c->property("asking").isValid())
+        return false;
+    QObject *ask = nullptr;
+    for (QObject *o : c->children())
+        if (o->inherits("QQuickAbstractButton") && o->property("visible").toBool())
+            ask = o;
+    if (!click(ask))
+        return false;
+    QElapsedTimer clock;
+    clock.start();
+    while (clock.elapsed() < 2000) {
+        QTest::qWait(20);
+        if (!c->property("asking").toBool())
+            continue;
+        QObject *yes = find(c, QStringLiteral("confirmYesHere"));
+        if (!yes || !yes->property("visible").toBool())
+            yes = find(find(c, QStringLiteral("confirmPopup")), QStringLiteral("confirmYes"));
+        if (yes && yes->property("visible").toBool())
+            return click(yes);
+    }
+    qWarning().noquote() << QStringLiteral("\"%1\" did not ask").arg(name);
+    return false;
 }
 
 bool QmlApp::click(const QString &name) const

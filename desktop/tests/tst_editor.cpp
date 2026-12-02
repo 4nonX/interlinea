@@ -46,6 +46,72 @@ private slots:
         qputenv("INTERLINEA_SECRETS_FILE", m_tmp.filePath(QStringLiteral("sign-ins.json")).toUtf8());
     }
 
+    // A file is removed from the project page with the button of its row,
+    // its question answered where it can be clicked, however long its name
+    // and narrow the window; the only file to translate says why it stays.
+    void removeFiles()
+    {
+        TestCore core;
+        QmlApp app(&core.launcher);
+        QString why;
+        QVERIFY2(app.start(&why), qPrintable(why));
+        ApiClient *api = app.api();
+        QJsonObject settings = waitFor(api->get(QStringLiteral("/api/projects/defaults"))).object();
+        settings.insert("name", "Anmeldung");
+        settings.insert("sourceLang", "de-DE");
+        settings.insert("targetLangs", QJsonArray{"sq-AL"});
+        const auto file = [](const QString &name, const QByteArray &text) {
+            return QJsonObject{{"name", name}, {"role", "translatable"}, {"data", QString::fromLatin1(text.toBase64())}};
+        };
+        const QString main = QStringLiteral("Anmeldeunterlagen_Dressen_Dan.txt");
+        const QString longName = QStringLiteral("Anmeldeunterlagen_Dressen_Dan_Anlage_zum_Mietvertrag_mit_Nachweisen.txt");
+        const ApiResult made = waitFor(api->post(QStringLiteral("/api/projects"),
+            QJsonObject{{"settings", settings},
+                        {"files", QJsonArray{file(main, "Bitte unterschreiben Sie hier.\n"), file(longName, "Anlage eins.\n"), file(QStringLiteral("Hinweis.txt"), "Hinweis.\n")}}}));
+        QVERIFY2(made.ok(), qPrintable(made.error.message));
+        const qint64 id = made.object().value("id").toInteger();
+        const auto files = [&] { return waitFor(api->get(QStringLiteral("/api/projects/%1").arg(id))).object().value("settings").toObject().value("files").toArray().size(); };
+        app.call(app.window, "openProject", {app.connections.local()->id(), id});
+        QTRY_VERIFY_WITH_TIMEOUT(app.find(QStringLiteral("removeFile:") + main), 10000);
+        for (const QSize size : {QSize(1024, 700), QSize(1366, 860)}) {
+            app.window->resize(size);
+            QTest::qWait(50);
+            const QString broken = layoutProblems(app.window);
+            QVERIFY2(broken.isEmpty(), qPrintable(QStringLiteral("project page at %1x%2:\n%3").arg(size.width()).arg(size.height()).arg(broken)));
+        }
+
+        // Each asked and answered with real clicks: the long name's question
+        // has no room in its row and opens beside it.
+        QVERIFY(app.confirm(QStringLiteral("removeFile:") + longName));
+        QTRY_COMPARE_WITH_TIMEOUT(app.notice(), QStringLiteral("Removed ") + longName, 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(files(), 2, 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(!app.find(QStringLiteral("removeFile:") + longName), 10000);
+        app.window->resize(QSize(1024, 700));
+        QVERIFY(app.confirm(QStringLiteral("removeFile:Hinweis.txt")));
+        QTRY_COMPARE_WITH_TIMEOUT(files(), 1, 10000);
+
+        // The last file to translate: the button says why it stays, and its
+        // OK can be clicked.
+        QObject *last = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((last = app.find(QStringLiteral("removeFile:") + main)) && !app.find(QStringLiteral("removeFile:Hinweis.txt")), 10000);
+        QObject *ask = nullptr;
+        for (QObject *o : last->children())
+            if (o->inherits("QQuickAbstractButton") && o->property("visible").toBool())
+                ask = o;
+        QVERIFY(app.click(ask));
+        QTRY_VERIFY(last->property("asking").toBool());
+        QVERIFY(last->property("refusal").toString().startsWith(QStringLiteral("This is the project's only file to translate")));
+        QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window)));
+        app.shot(QStringLiteral("remove-only-file"));
+        QObject *ok = app.find(last, QStringLiteral("confirmCancelHere"));
+        if (!ok || !ok->property("visible").toBool())
+            ok = app.find(app.find(last, QStringLiteral("confirmPopup")), QStringLiteral("confirmCancel"));
+        QVERIFY(ok && ok->property("text").toString() == QStringLiteral("OK"));
+        QVERIFY(app.click(ok));
+        QTRY_VERIFY(!last->property("asking").toBool());
+        QCOMPARE(files(), 1);
+    }
+
     void translateAFile()
     {
         TestCore core;
