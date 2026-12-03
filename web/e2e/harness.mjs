@@ -164,7 +164,6 @@ export async function start({ teamServer = false } = {}) {
   const team = teamServer ? await startTeamServer() : null;
   const server = team ? null : await serve();
   const base = team ? team.url : `http://127.0.0.1:${server.address().port}`;
-  const port = 9300 + Math.floor(Math.random() * 600);
   const profile = mkdtempSync(join(tmpdir(), "interlinea-e2e-"));
   const downloads = mkdtempSync(join(tmpdir(), "interlinea-dl-"));
   const chrome = spawn(
@@ -173,13 +172,20 @@ export async function start({ teamServer = false } = {}) {
       "--headless=new",
       "--no-sandbox",
       "--disable-gpu",
-      `--remote-debugging-port=${port}`,
+      // A free port, which Chrome writes in DevToolsActivePort: a port
+      // picked here may be taken.
+      "--remote-debugging-port=0",
       `--user-data-dir=${profile}`,
       "--window-size=1440,1000",
       "about:blank",
     ],
-    { stdio: "ignore" },
+    { stdio: ["ignore", "ignore", "pipe"] },
   );
+  // What Chrome says, for when it does not start.
+  let chromeSaid = "";
+  let chromeExit = null;
+  chrome.stderr.on("data", (d) => (chromeSaid = (chromeSaid + d).slice(-4000)));
+  chrome.on("exit", (code, signal) => (chromeExit = signal || code));
 
   let ws;
   let id = 0;
@@ -343,8 +349,10 @@ export async function start({ teamServer = false } = {}) {
     return false;
   };
 
-  for (let i = 0; i < 100; i++) {
+  // Up to 30 seconds: a busy machine starts Chrome slowly.
+  for (let i = 0; i < 300 && chromeExit === null; i++) {
     try {
+      const port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0].trim();
       const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
       const page = list.find((t) => t.type === "page");
       if (page) {
@@ -356,7 +364,10 @@ export async function start({ teamServer = false } = {}) {
     }
     await sleep(100);
   }
-  if (!ws) throw new Error("Chrome did not start");
+  if (!ws)
+    throw new Error(
+      `Chrome did not start${chromeExit !== null ? ` (it stopped: ${chromeExit})` : " within 30 seconds"}${chromeSaid ? `:\n${chromeSaid}` : ""}`,
+    );
   await new Promise((r) => (ws.onopen = r));
   ws.addEventListener("message", (m) => {
     const d = JSON.parse(m.data);
