@@ -37,6 +37,11 @@ takes its notes from its section here.
   Remove, and of a file's, opens beside its button and stays inside the
   window.
 
+- Desktop app: in a narrow window with Windows' fonts, the rows that add
+  a memory and choose a spelling dictionary, a grammar service or the
+  subtitle limits ran past the edge of their panel. They go onto two
+  lines where there is no room for one.
+
 ### Tests
 
 - The desktop tests flag a button cut off by what holds it, and take the

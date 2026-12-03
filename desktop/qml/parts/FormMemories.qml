@@ -107,9 +107,10 @@ ColumnLayout {
                 }
             }
 
-            // Adding one: a memory of the language pair, or a new one.
-            RowLayout {
-                spacing: Theme.s2
+            // Adding one: a memory of the language pair, or a new one; the
+            // buttons under the list where the panel is narrow.
+            FitRow {
+                columnSpacing: Theme.s2
                 ComboBox {
                     id: pick
                     implicitWidth: 300

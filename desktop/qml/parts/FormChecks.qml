@@ -112,9 +112,10 @@ ColumnLayout {
                     { key: "cps", label: qsTr("Characters per second"), min: 1, max: 100, step: 0.5, fallback: 17, decimals: 1 }]
             ColumnLayout {
                 required property var modelData
+                Layout.fillWidth: true
                 spacing: Theme.s1
-                RowLayout {
-                    spacing: Theme.s2
+                FitRow {
+                    columnSpacing: Theme.s2
                     Txt { text: modelData.label; Layout.preferredWidth: 200 }
                     NumberField {
                         from: modelData.min; to: modelData.max; step: modelData.step; decimals: modelData.decimals
@@ -139,11 +140,12 @@ ColumnLayout {
             ColumnLayout {
                 id: dictRow
                 required property string modelData
+                Layout.fillWidth: true
                 readonly property var fit: checks.form.dictionariesFor(modelData)
                 readonly property var values: [""].concat(fit.map(d => d.name))
                 spacing: Theme.s1
-                RowLayout {
-                    spacing: Theme.s2
+                FitRow {
+                    columnSpacing: Theme.s2
                     Txt { text: Backend.languageName(modelData); Layout.preferredWidth: 200 }
                     ComboBox {
                         implicitWidth: 320
@@ -229,8 +231,8 @@ ColumnLayout {
         readonly property bool gone: set !== "" && !checks.form.grammar.some(n => n.toLowerCase() === set.toLowerCase())
         readonly property var values: [""].concat(gone ? [set] : [], checks.form.grammar)
         Txt { role: "label"; text: qsTr("Grammar") }
-        RowLayout {
-            spacing: Theme.s2
+        FitRow {
+            columnSpacing: Theme.s2
             Txt { text: qsTr("Grammar service"); Layout.preferredWidth: 200 }
             ComboBox {
                 implicitWidth: 320
