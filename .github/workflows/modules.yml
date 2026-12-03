@@ -1,0 +1,33 @@
+name: modules
+
+# Brings go.mod and go.sum in step with the code of a branch (go mod
+# tidy), with the checksums from the Go checksum database, for a change
+# made where the module proxy can't be reached. Started by hand on the
+# branch; go.mod and go.sum are kept as the run's artifact, and the
+# change is shown in its log.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: go mod tidy
+        run: go mod tidy
+      - name: what changed
+        run: git diff --stat go.mod go.sum && git diff go.mod
+      - name: the modules build
+        run: go build ./... && go vet ./...
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modules
+          path: |
+            go.mod
+            go.sum
