@@ -8,7 +8,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
+	"path/filepath"
+
+	"github.com/4nonX/interlinea/internal/ocr"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -43,7 +47,27 @@ var commands = []command{
 var errUsage = errors.New("usage error")
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	os.Exit(runRecognising(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+}
+
+// runRecognising runs a command with text recognition for the PDFs whose
+// pages are pictures, with the models INTERLINEA_TESSDATA names or those
+// that come with Interlinea ("none" for none). What it reads is kept in
+// the user's cache folder.
+func runRecognising(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	cache := ""
+	if dir, err := os.UserCacheDir(); err == nil {
+		cache = filepath.Join(dir, "interlinea", "ocr")
+	}
+	e, err := ocr.Start(os.Getenv("INTERLINEA_TESSDATA"), cache, slog.New(slog.DiscardHandler))
+	if err != nil {
+		fmt.Fprintf(stderr, "interlinea: %v\n", err)
+		return 1
+	}
+	if e != nil {
+		defer e.Close()
+	}
+	return run(args, stdin, stdout, stderr)
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {

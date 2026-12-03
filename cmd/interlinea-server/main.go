@@ -28,6 +28,7 @@ import (
 
 	"github.com/4nonX/interlinea/auth/authdb"
 	"github.com/4nonX/interlinea/auth/oidc"
+	"github.com/4nonX/interlinea/internal/ocr"
 	"github.com/4nonX/interlinea/internal/pgdriver"
 	"github.com/4nonX/interlinea/internal/sqlstore"
 	"github.com/4nonX/interlinea/project/projectdb"
@@ -97,7 +98,7 @@ type options struct {
 	oidcScopes               string
 	oidcCreate, trustProxy   bool
 	web, tlsCert, tlsKey     string
-	dictionaries             string
+	dictionaries, tessdata   string
 	tokenDays                int
 	adminUser, adminPassword string
 	logJSON                  bool
@@ -125,6 +126,7 @@ func parse(args []string, stderr io.Writer) (options, error) {
 	fs.BoolVar(&o.trustProxy, "trust-proxy", boolEnv("INTERLINEA_TRUST_PROXY"), "take client addresses from X-Forwarded-For (INTERLINEA_TRUST_PROXY)")
 	fs.StringVar(&o.web, "web", env("INTERLINEA_WEB", ""), "folder of the built web app to serve at / (INTERLINEA_WEB)")
 	fs.StringVar(&o.dictionaries, "dictionaries", env("INTERLINEA_DICTIONARIES", ""), "folder of the spelling dictionaries that come with Interlinea, \"none\" for none; found next to the program or in the web app folder if not given (INTERLINEA_DICTIONARIES)")
+	fs.StringVar(&o.tessdata, "tessdata", env("INTERLINEA_TESSDATA", ""), "folder of the text recognition models that read PDFs whose pages are pictures, \"none\" for none; found next to the program if not given (INTERLINEA_TESSDATA)")
 	fs.StringVar(&o.tlsCert, "tls-cert", env("INTERLINEA_TLS_CERT", ""), "TLS certificate file, to serve HTTPS itself (INTERLINEA_TLS_CERT)")
 	fs.StringVar(&o.tlsKey, "tls-key", env("INTERLINEA_TLS_KEY", ""), "TLS key file (INTERLINEA_TLS_KEY)")
 	fs.IntVar(&o.tokenDays, "token-days", days, "days a sign-in lasts (INTERLINEA_TOKEN_DAYS)")
@@ -350,6 +352,15 @@ func run(ctx context.Context, args []string, stderr io.Writer) error {
 	}
 	if cfg.Dictionaries, err = includedDictionaries(o, log); err != nil {
 		return err
+	}
+	// What text recognition read is kept with the data, so a scan is read
+	// once.
+	recognition, err := ocr.Start(o.tessdata, filepath.Join(o.data, "cache", "ocr"), log)
+	if err != nil {
+		return err
+	}
+	if recognition != nil {
+		defer recognition.Close()
 	}
 	if o.oidcIssuer != "" {
 		if o.publicURL == "" {

@@ -20,6 +20,7 @@ node_modules/
 /web/dist/
 /web/public/core/
 /web/public/dictionaries/
+/tessdata/
 /.cache/
 
 # Desktop app

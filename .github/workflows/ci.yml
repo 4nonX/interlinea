@@ -45,6 +45,17 @@ jobs:
       - name: "the desktop app's QML has no part named like a row's property and no style scroll bars"
         if: runner.os == 'Linux'
         run: python3 desktop/tests/qml-checks.py
+      # The English and German text recognition models, for the tests
+      # that read a scan; kept between runs. On Windows they are not
+      # fetched, and those tests are skipped.
+      - uses: actions/cache@v4
+        if: runner.os != 'Windows'
+        with:
+          path: .cache/tessdata
+          key: tessdata-eng-deu-${{ hashFiles('Makefile') }}
+      - name: text recognition models
+        if: runner.os != 'Windows'
+        run: make tessdata TESSDATA_LANGS="eng deu" && echo "INTERLINEA_TESSDATA=$PWD/tessdata" >> "$GITHUB_ENV"
       - name: test
         run: go test ./...
       - name: race

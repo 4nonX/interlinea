@@ -7,6 +7,19 @@ takes its notes from its section here.
 
 ## [Unreleased]
 
+### Added
+
+- PDFs whose pages are pictures, as from a scanner, are translated: their
+  text is recognised (OCR) with Tesseract in the project's source
+  language when the file is added, a few seconds a page, and the project
+  says which pages were recognised. A PDF with some pages of text and
+  some of pictures is read both ways, and one whose fonts do not say
+  which characters they draw is recognised whole. What was recognised is
+  kept with the data, so a file is read once. The models of every
+  language Tesseract has (tessdata_fast, 335 MB) come with the desktop
+  app, the team server's packages and its image; `make tessdata` fetches
+  them, and `-tessdata` or `INTERLINEA_TESSDATA` points elsewhere.
+
 ### Fixed
 
 - Desktop app: removing a file from a project asked its question in the

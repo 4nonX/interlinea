@@ -119,8 +119,10 @@ ApiReply *ApiClient::send(const QByteArray &method, const QString &path, const Q
         req.setHeader(QNetworkRequest::ContentTypeHeader, contentType);
     if (version)
         req.setRawHeader("If-Match", QByteArray::number(*version));
-    // Large files take their time; ordinary requests don't.
-    req.setTransferTimeout(body.size() > (4 << 20) ? 15 * 60 * 1000 : 2 * 60 * 1000);
+    // Files take their time: sent, and read, a scan's pages recognised
+    // for a few seconds each while nothing comes back. Ordinary requests
+    // don't.
+    req.setTransferTimeout(body.size() > (256 << 10) ? 15 * 60 * 1000 : 2 * 60 * 1000);
     QNetworkReply *r = nullptr;
     if (method == "GET")
         r = m_net->get(req);

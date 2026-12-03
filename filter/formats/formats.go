@@ -206,6 +206,15 @@ func Name(format string) string {
 // It is shown in the apps, which name formats by their file endings.
 const PDFNote = "The text of a PDF is read into a DOCX document: its paragraphs in reading order, without the layout of the pages, and without pictures. The translation is saved as that DOCX document."
 
+// RecognisedNote says that the text of pages of a PDF was recognised in
+// pictures of them, which can have mistakes.
+func RecognisedNote(pages, of int) string {
+	if pages == of {
+		return "The pages of this PDF are pictures: their text was recognised (OCR). Recognised text can have mistakes, so compare it with the PDF."
+	}
+	return fmt.Sprintf("%d of the %d pages of this PDF are pictures: their text was recognised (OCR). Recognised text can have mistakes, so compare it with the PDF.", pages, of)
+}
+
 // TranslatedExt is the ending of a file's translation, where it is not
 // the file's own: a PDF's text is read into a Word document, and that is
 // what is written. Empty for every other format.
@@ -245,13 +254,16 @@ func Extract(format string, data []byte, lang string) (*filter.Extraction, error
 			return ttml.Extract(data, lang)
 		}
 	case PDF:
-		word, err := pdf.ToWord(data)
+		word, doc, err := pdf.Convert(data, lang)
 		if err != nil {
 			return nil, err
 		}
 		ex, err := docx.Extract(word, lang, docx.Options{})
 		if err == nil {
 			ex.Warnings = append(ex.Warnings, PDFNote)
+			if n := len(doc.Recognised); n > 0 {
+				ex.Warnings = append(ex.Warnings, RecognisedNote(n, doc.Pages))
+			}
 		}
 		return ex, err
 	}
@@ -295,7 +307,7 @@ func Merge(format string, data []byte, lang, targetLang string, tr filter.Transl
 	case PDF:
 		// The translation of a PDF is the Word document its text was
 		// read into.
-		word, err := pdf.ToWord(data)
+		word, err := pdf.ToWord(data, lang)
 		if err != nil {
 			return nil, err
 		}

@@ -79,6 +79,7 @@ them.
 | `-public-url` | `INTERLINEA_PUBLIC_URL` | the address people reach the server at, `https://...` |
 | `-web` | `INTERLINEA_WEB` | folder of the built web app, served at `/` |
 | `-dictionaries` | `INTERLINEA_DICTIONARIES` | folder of the spelling dictionaries that come with Interlinea, or `none`; without it, the folder next to the program or the web app's `dictionaries` folder |
+| `-tessdata` | `INTERLINEA_TESSDATA` | folder of the text recognition models that read PDFs whose pages are pictures (`make tessdata` fetches them), or `none`; without it, the `tessdata` folder next to the program. What they read is kept in `cache/ocr` in the data folder |
 | `-origins` | `INTERLINEA_ORIGINS` | other web app addresses allowed to call the API, comma-separated |
 | `-tls-cert`, `-tls-key` | `INTERLINEA_TLS_CERT`, `INTERLINEA_TLS_KEY` | serve HTTPS itself |
 | `-trust-proxy` | `INTERLINEA_TRUST_PROXY` | behind a reverse proxy: take the client's address from `X-Forwarded-For` and HTTPS from `X-Forwarded-Proto` |

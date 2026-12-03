@@ -3,8 +3,8 @@ name: modules
 # Brings go.mod and go.sum in step with the code of a branch (go mod
 # tidy), with the checksums from the Go checksum database, for a change
 # made where the module proxy can't be reached. Started by hand on the
-# branch; go.mod and go.sum are kept as the run's artifact, and the
-# change is shown in its log.
+# branch; go.mod and go.sum are kept as the run's artifact and written
+# whole in its log, between the lines that name them.
 on:
   workflow_dispatch:
 
@@ -22,7 +22,11 @@ jobs:
       - name: go mod tidy
         run: go mod tidy
       - name: what changed
-        run: git diff --stat go.mod go.sum && git diff go.mod
+        run: |
+          git diff --stat go.mod go.sum
+          echo "----- go.mod -----"; cat go.mod
+          echo "----- go.sum -----"; cat go.sum
+          echo "----- end -----"
       - name: the modules build
         run: go build ./... && go vet ./...
       - uses: actions/upload-artifact@v4

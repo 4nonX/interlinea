@@ -13,7 +13,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math"
+	"sort"
 	"strings"
+	"sync/atomic"
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
@@ -28,6 +31,9 @@ var (
 	ErrNoText = errors.New("it has no text, only pictures of its pages: run it through text recognition (OCR) first")
 	// ErrUnreadable: the fonts do not say which characters they draw.
 	ErrUnreadable = errors.New("its fonts do not say which characters they draw: export it again with its text kept, or run it through text recognition (OCR)")
+	// ErrNoWords: the pages are pictures, and text recognition found no
+	// words in them.
+	ErrNoWords = errors.New("its pages are pictures, and text recognition found no words in them")
 )
 
 // Document is the text of a PDF.
@@ -36,37 +42,130 @@ type Document struct {
 	Pages      int
 	// Width and Height are the size of the first page in points.
 	Width, Height float64
+	// Recognised are the pages whose text was recognised in pictures of
+	// them (OCR), from 1.
+	Recognised []int
 }
 
-// Read finds the paragraphs of a PDF's text.
+// A Recogniser reads the text in pictures of pages (OCR).
+type Recogniser interface {
+	// Recognise reads the pages of a PDF (from 1) in a language (a BCP 47
+	// tag) and returns their paragraphs, in reading order and each with
+	// its Page set. The same PDF, pages and language give the same
+	// paragraphs.
+	Recognise(data []byte, pages []int, lang string) ([]Paragraph, error)
+}
+
+var recogniser atomic.Pointer[Recogniser]
+
+// UseRecogniser sets what reads the pages that are pictures; nil reads
+// none, and such a PDF is not read (ErrNoText).
+func UseRecogniser(r Recogniser) {
+	if r == nil {
+		recogniser.Store(nil)
+		return
+	}
+	recogniser.Store(&r)
+}
+
+// Recognises reports whether pages that are pictures are read.
+func Recognises() bool { return recogniser.Load() != nil }
+
+// pictureShare is how much of a page its pictures cover for a page
+// without text to be a picture of text, as from a scanner.
+const pictureShare = 0.3
+
+// Read finds the paragraphs of a PDF's text. The pages that are pictures
+// are not read: see ReadIn.
 func Read(data []byte) (*Document, error) {
+	doc, _, err := readText(data)
+	return doc, err
+}
+
+// Pictures finds the paragraphs of a PDF's text and the pages that
+// ReadIn would read as pictures, without reading them: those without
+// text that are pictures, or every page where the fonts do not say
+// which characters they draw (ErrUnreadable, with no paragraphs).
+func Pictures(data []byte) (*Document, []int, error) {
+	doc, pictures, err := readText(data)
+	if err == ErrUnreadable {
+		doc.Paragraphs, pictures = nil, nil
+		for i := 1; i <= doc.Pages; i++ {
+			pictures = append(pictures, i)
+		}
+	}
+	return doc, pictures, err
+}
+
+// ReadIn finds the paragraphs of a PDF's text in a language: those of
+// its text, and those the Recogniser (UseRecogniser) reads in the pages
+// that are pictures. When its fonts do not say which characters they
+// draw, every page is read as a picture.
+func ReadIn(data []byte, lang string) (*Document, error) {
+	rp := recogniser.Load()
+	if rp == nil {
+		return Read(data)
+	}
+	doc, pictures, err := Pictures(data)
+	if err != nil && err != ErrNoText && err != ErrUnreadable {
+		return doc, err
+	}
+	if len(pictures) == 0 {
+		return doc, err
+	}
+	if len(pictures) > maxRecognised {
+		return nil, fmt.Errorf("it has %d pages that are pictures, more than the %d that are read at once: split it into parts", len(pictures), maxRecognised)
+	}
+	got, rerr := (*rp).Recognise(data, pictures, lang)
+	if rerr != nil {
+		return nil, rerr
+	}
+	var found []Paragraph
+	for _, p := range got {
+		p.Text = clean(p.Text)
+		if p.Text != "" && p.Page >= 1 && p.Page <= doc.Pages {
+			found = append(found, p)
+		}
+	}
+	if len(found) == 0 {
+		if err != nil {
+			return nil, ErrNoWords
+		}
+		return doc, nil
+	}
+	// The pages in order, each page's paragraphs as they came.
+	all := append(append([]Paragraph(nil), doc.Paragraphs...), found...)
+	sort.SliceStable(all, func(i, j int) bool { return all[i].Page < all[j].Page })
+	doc.Paragraphs, doc.Recognised = all, pictures
+	return doc, nil
+}
+
+// maxRecognised is how many pages of a PDF are read as pictures at once.
+const maxRecognised = 500
+
+// readText finds the paragraphs of a PDF's text, and the pages without text
+// that are pictures. With an error but ErrEncrypted, the document says
+// how many pages there are.
+func readText(data []byte) (*Document, []int, error) {
 	f, err := open(data)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if f.trailer["Encrypt"] != nil {
-		return nil, ErrEncrypted
+		return nil, nil, ErrEncrypted
 	}
 	pages := f.pages()
 	if len(pages) == 0 {
-		return nil, errors.New("it has no pages")
+		return nil, nil, errors.New("it has no pages")
 	}
 	doc := &Document{Pages: len(pages), Width: 595, Height: 842}
-	if box := f.array(inherited(f, pages[0].d, "MediaBox")); len(box) == 4 {
-		x0, _ := f.number(box[0])
-		y0, _ := f.number(box[1])
-		x1, _ := f.number(box[2])
-		y1, _ := f.number(box[3])
-		w, h := x1-x0, y1-y0
-		if pages[0].rotate%180 != 0 {
-			w, h = h, w
-		}
-		if w >= 72 && h >= 72 && w <= 14400 && h <= 14400 {
-			doc.Width, doc.Height = w, h
-		}
+	if w, h, ok := pageSize(f, pages[0]); ok {
+		doc.Width, doc.Height = w, h
 	}
 	r := &reader{f: f, byRef: map[int]*font{}}
+	var pictures []int
 	for i, p := range pages {
+		before := len(doc.Paragraphs)
 		for _, para := range layout(r.read(p)) {
 			para.Page = i + 1
 			para.Text = clean(para.Text)
@@ -74,17 +173,46 @@ func Read(data []byte) (*Document, error) {
 				doc.Paragraphs = append(doc.Paragraphs, para)
 			}
 		}
+		if len(doc.Paragraphs) == before {
+			w, h, ok := pageSize(f, p)
+			if !ok {
+				w, h = doc.Width, doc.Height
+			}
+			if r.pictures >= pictureShare*w*h {
+				pictures = append(pictures, i+1)
+			}
+		}
 		if r.ops > maxOps {
-			return nil, errors.New("its pages hold more than is read")
+			return nil, nil, errors.New("its pages hold more than is read")
 		}
 	}
 	if r.unknown > r.known {
-		return nil, ErrUnreadable
+		return doc, pictures, ErrUnreadable
 	}
 	if len(doc.Paragraphs) == 0 {
-		return nil, ErrNoText
+		return doc, pictures, ErrNoText
 	}
-	return doc, nil
+	return doc, pictures, nil
+}
+
+// pageSize is the size of a page in points, as it is shown.
+func pageSize(f *file, p page) (w, h float64, ok bool) {
+	box := f.array(inherited(f, p.d, "MediaBox"))
+	if len(box) != 4 {
+		return 0, 0, false
+	}
+	x0, _ := f.number(box[0])
+	y0, _ := f.number(box[1])
+	x1, _ := f.number(box[2])
+	y1, _ := f.number(box[3])
+	w, h = math.Abs(x1-x0), math.Abs(y1-y0)
+	if p.rotate%180 != 0 {
+		w, h = h, w
+	}
+	if w < 72 || h < 72 || w > 14400 || h > 14400 {
+		return 0, 0, false
+	}
+	return w, h, true
 }
 
 func inherited(f *file, d dict, key name) any {
@@ -136,14 +264,20 @@ func clean(s string) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
-// ToWord reads a PDF and writes its text as a Word document: a paragraph
-// for each paragraph found, in the size of its font, bold or italic where
-// all of it is, and each page starting a page. The same PDF gives the
-// same document, byte for byte.
-func ToWord(data []byte) ([]byte, error) {
-	doc, err := Read(data)
+// ToWord reads a PDF in a language (ReadIn) and writes its text as a Word
+// document: a paragraph for each paragraph found, in the size of its
+// font, bold or italic where all of it is, and each page starting a page.
+// The same PDF gives the same document, byte for byte.
+func ToWord(data []byte, lang string) ([]byte, error) {
+	word, _, err := Convert(data, lang)
+	return word, err
+}
+
+// Convert is ToWord that also returns what was read.
+func Convert(data []byte, lang string) ([]byte, *Document, error) {
+	doc, err := ReadIn(data, lang)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var body strings.Builder
 	page := 1
@@ -196,16 +330,16 @@ func ToWord(data []byte) ([]byte, error) {
 		// Stored as it is, so the bytes do not depend on a compressor.
 		w, err := zw.CreateHeader(&zip.FileHeader{Name: p.name, Method: zip.Store})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if _, err := w.Write([]byte(p.content)); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	if err := zw.Close(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return out.Bytes(), nil
+	return out.Bytes(), doc, nil
 }
 
 func escape(s string) string {

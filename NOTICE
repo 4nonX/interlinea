@@ -35,3 +35,21 @@ readers they test, under their own licences: the EBU STL files of ttconv
 (filter/scc/testdata/pycaption: Apache License 2.0). Each folder holds the
 licence and a README naming the source. They are not part of the program
 that is built.
+
+Text recognition (for PDFs whose pages are pictures) is built from:
+
+- Tesseract (https://github.com/tesseract-ocr/tesseract), Apache License
+  2.0, with Leptonica (http://leptonica.org), a BSD 2-Clause style
+  licence, built to WebAssembly by gogosseract
+  (https://github.com/danlock/gogosseract, Apache License 2.0, by Dan
+  Lock) from tesseract-wasm by Robert Knight (BSD 2-Clause). The engine
+  and gogosseract's Go code are in internal/tesseract, changed as its
+  NOTICE.md says; its LICENSE is gogosseract's.
+- PDFium (https://pdfium.googlesource.com/pdfium), BSD 3-Clause, with the
+  libraries it includes (FreeType, libjpeg-turbo, OpenJPEG, Little CMS,
+  libpng, zlib and others, under their own licences), built to
+  WebAssembly and run by go-pdfium (https://github.com/klippa-app/go-pdfium,
+  MIT), a module the program is built with.
+- The tessdata_fast models (https://github.com/tesseract-ocr/tessdata_fast),
+  Apache License 2.0, in the tessdata folder of the packages, unchanged,
+  with their licence and a README naming the commit.

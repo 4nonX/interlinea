@@ -268,11 +268,11 @@ func TestStreamFilters(t *testing.T) {
 
 func TestToWord(t *testing.T) {
 	data := read(t, "manual.pdf")
-	word, err := ToWord(data)
+	word, err := ToWord(data, "en")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, _ := ToWord(data)
+	again, _ := ToWord(data, "en")
 	if !bytes.Equal(word, again) {
 		t.Fatal("the same PDF gives another document the second time")
 	}

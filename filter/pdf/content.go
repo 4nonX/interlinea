@@ -58,6 +58,14 @@ type reader struct {
 	// and did not say.
 	known, unknown int
 	ops            int
+	// pictures is the area the page's pictures cover, in square points
+	// (more than the page where they overlap).
+	pictures float64
+}
+
+// picture counts a picture drawn in the unit square under ctm.
+func (r *reader) picture(ctm matrix) {
+	r.pictures += math.Abs(ctm[0]*ctm[3] - ctm[1]*ctm[2])
 }
 
 // maxOps is how many operators a file's pages may have together.
@@ -263,7 +271,11 @@ func (r *reader) run(data []byte, resources dict, ctm matrix, depth int, active 
 		case "Do":
 			if len(args) >= 1 && depth < 12 {
 				if n, ok := args[0].(name); ok {
-					r.form(xobjects[n], resources, gs.ctm, depth, active)
+					if st, ok := r.f.resolve(xobjects[n]).(*stream); ok && r.f.name(st.dict["Subtype"]) == "Image" {
+						r.picture(gs.ctm)
+					} else {
+						r.form(xobjects[n], resources, gs.ctm, depth, active)
+					}
 				}
 			}
 		case "BMC", "BDC":
@@ -289,6 +301,7 @@ func (r *reader) run(data []byte, resources dict, ctm matrix, depth int, active 
 			}
 		case "BI":
 			// An image in the stream: its data runs to EI.
+			r.picture(gs.ctm)
 			if at := bytes.Index(l.b[l.p:], []byte("ID")); at >= 0 {
 				l.p += at + 2
 			}
@@ -409,6 +422,7 @@ func (r *reader) read(p page) []chunk {
 		ctm = matrix{0, 1, -1, 0, 0, 0}
 	}
 	r.chunks = nil
+	r.pictures = 0
 	r.run(data, p.resources, ctm, 0, map[int]bool{})
 	return r.chunks
 }

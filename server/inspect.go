@@ -1,6 +1,8 @@
 package server
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"path"
@@ -11,6 +13,7 @@ import (
 	"github.com/4nonX/interlinea/filter"
 	"github.com/4nonX/interlinea/filter/formats"
 	"github.com/4nonX/interlinea/filter/mqpackage"
+	"github.com/4nonX/interlinea/filter/pdf"
 	"github.com/4nonX/interlinea/filter/sdlpackage"
 	"github.com/4nonX/interlinea/filter/xliff"
 	"github.com/4nonX/interlinea/langdetect"
@@ -180,6 +183,11 @@ func inspect(name string, data []byte) inspection {
 		out.Bilingual, out.Translatable, out.Warnings = b, true, append(out.Warnings, ex.Warnings...)
 		out.Detection = detect(text.String())
 	default:
+		if out.Format == formats.PDF && pdf.Recognises() {
+			if done := inspectPictures(&out, data); done {
+				return out
+			}
+		}
 		if formats.Document(out.Format) {
 			// Sentence rules barely matter here; the file is read again with
 			// the project's source language.
@@ -198,6 +206,42 @@ func inspect(name string, data []byte) inspection {
 		}
 	}
 	return out
+}
+
+// inspectPictures looks at a PDF whose pages are pictures, or some of
+// them: their text is recognised (OCR) when the file is added to a
+// project, in the project's source language, which is not known yet and
+// takes a few seconds a page. The words counted are those of its text.
+// It reports false for a PDF without pictures to read.
+func inspectPictures(out *inspection, data []byte) bool {
+	doc, pictures, err := pdf.Pictures(data)
+	if len(pictures) == 0 || (err != nil && !errors.Is(err, pdf.ErrNoText) && !errors.Is(err, pdf.ErrUnreadable)) {
+		return false
+	}
+	var text strings.Builder
+	for _, p := range doc.Paragraphs {
+		out.Words += len(analysis.Words(p.Text))
+		out.Segments++
+		if text.Len() < detectionLimit {
+			text.WriteString(p.Text)
+			text.WriteByte('\n')
+		}
+	}
+	out.Translatable = true
+	out.Warnings = append(out.Warnings, formats.PDFNote, PendingNote(len(pictures), doc.Pages))
+	if text.Len() > 0 {
+		out.Detection = detect(text.String())
+	}
+	return true
+}
+
+// PendingNote says that pages of a PDF are pictures, whose text is
+// recognised when the file is added.
+func PendingNote(pages, of int) string {
+	if pages == of {
+		return "The pages of this PDF are pictures. Their text is recognised (OCR) in the project's source language when the file is added, which takes a few seconds a page."
+	}
+	return fmt.Sprintf("%d of the %d pages of this PDF are pictures. Their text is recognised (OCR) in the project's source language when the file is added, which takes a few seconds a page.", pages, of)
 }
 
 // count counts the words and segments of units and collects their text

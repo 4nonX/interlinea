@@ -111,9 +111,22 @@ are text like any other. A paragraph is in the size of its font, and
 bold or italic where all of it is; formatting within a paragraph,
 pictures and the layout of the pages are not kept. The translation is
 saved as a Word document, since a page cannot be rebuilt around text
-of another length. A PDF that is protected, one that is pictures of
-its pages (a scan without text recognition), and one whose fonts do not
-say which characters they draw are not read, and say so.
+of another length. A PDF that is protected is not read, and says so.
+
+A page that is a picture of text, as a scanner makes it, is read by
+text recognition (OCR): Tesseract, which comes with the desktop app, the
+team server and the command line tool, with the model of each language
+it reads (tessdata_fast). It reads the page in the project's source
+language when the file is added, a few seconds a page; its paragraphs
+and their sizes are found as on other pages, and a word broken at a
+line's end is made whole again. A PDF of some pages of text and some of
+pictures is read in both ways, in the order of its pages. So is one
+whose fonts do not say which characters they draw: all its pages are
+read as pictures. What was recognised is kept with the data, so the
+file is read once; the project says when pages were recognised, since
+recognised text can have mistakes and is worth comparing with the PDF.
+The core that runs in the browser, without a server, has no text
+recognition: there a scan is not read.
 
 ### OpenDocument, XML and Markdown
 

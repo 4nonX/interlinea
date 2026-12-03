@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/4nonX/interlinea/auth/authdb"
+	"github.com/4nonX/interlinea/internal/ocr"
 	"github.com/4nonX/interlinea/project/projectdb"
 	"github.com/4nonX/interlinea/server"
 	"github.com/4nonX/interlinea/spell"
@@ -68,6 +69,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	name := fs.String("name", "", "the person's name, for their account")
 	port := fs.Int("port", 0, "port to listen on (0 for a free one)")
 	dicts := fs.String("dictionaries", os.Getenv("INTERLINEA_DICTIONARIES"), "folder of the spelling dictionaries that come with Interlinea, found next to the program if not given (INTERLINEA_DICTIONARIES)")
+	tessdata := fs.String("tessdata", os.Getenv("INTERLINEA_TESSDATA"), "folder of the text recognition models that read PDFs whose pages are pictures, \"none\" for none; found next to the program if not given (INTERLINEA_TESSDATA)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -112,6 +114,14 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	if err != nil {
 		ln.Close()
 		return err
+	}
+	recognition, err := ocr.Start(*tessdata, filepath.Join(*data, "cache", "ocr"), log)
+	if err != nil {
+		ln.Close()
+		return err
+	}
+	if recognition != nil {
+		defer recognition.Close()
 	}
 	srv, err := server.New(server.Config{
 		Stores:       st,

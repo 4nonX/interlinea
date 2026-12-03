@@ -10,6 +10,6 @@ import (
 func FuzzToWord(f *testing.F) {
 	fuzzseed.Add(f, "filter/pdf/testdata/*.pdf")
 	f.Fuzz(func(t *testing.T, data []byte) {
-		ToWord(data)
+		ToWord(data, "en")
 	})
 }

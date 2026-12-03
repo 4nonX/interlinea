@@ -16,6 +16,13 @@ COPY internal/unzip/ internal/unzip/
 COPY spell/ spell/
 RUN make dictionaries DICT_DIR=/out/dictionaries
 
+# The text recognition models that come with Interlinea, for PDFs whose
+# pages are pictures, likewise.
+FROM --platform=$BUILDPLATFORM golang:1.24-bookworm AS tessdata
+WORKDIR /src
+COPY Makefile ./
+RUN make tessdata TESSDATA_DIR=/out/tessdata
+
 FROM golang:1.24-bookworm AS core
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -42,6 +49,7 @@ RUN npm run build
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=core /out/interlinea-server /usr/local/bin/interlinea-server
+COPY --from=tessdata /out/tessdata /usr/local/share/interlinea/tessdata
 COPY --from=web /src/web/dist /web
 COPY LICENSE NOTICE /licenses/
 COPY --from=core --chown=nonroot:nonroot /out/data /data

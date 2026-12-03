@@ -164,6 +164,24 @@ else()
     message(STATUS "No spelling dictionaries in ${INTERLINEA_DICTIONARIES}: run make dictionaries to include them")
 endif()
 
+# The text recognition models that come with Interlinea ("make
+# tessdata"), for PDFs whose pages are pictures, likewise. Without them a
+# PDF of pictures can't be translated.
+set(INTERLINEA_TESSDATA "${CMAKE_CURRENT_SOURCE_DIR}/../tessdata" CACHE PATH "Folder of the included text recognition models")
+if(EXISTS "${INTERLINEA_TESSDATA}/eng.traineddata")
+    if(APPLE)
+        set(TESSDATA_DIR "$<TARGET_BUNDLE_CONTENT_DIR:interlinea>/Resources/tessdata")
+    else()
+        set(TESSDATA_DIR "$<TARGET_FILE_DIR:interlinea>/tessdata")
+    endif()
+    add_custom_command(TARGET interlinea POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${INTERLINEA_TESSDATA}" "${TESSDATA_DIR}"
+        COMMENT "Copying the text recognition models"
+        VERBATIM)
+else()
+    message(STATUS "No text recognition models in ${INTERLINEA_TESSDATA}: run make tessdata to include them")
+endif()
+
 enable_testing()
 # Each test's log also goes to a file as it is written, besides the
 # screen: a test that ends abruptly (on Windows its output to a pipe is

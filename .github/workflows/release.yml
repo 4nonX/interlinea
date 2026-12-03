@@ -64,8 +64,23 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The text recognition models that come with Interlinea, likewise.
+  tessdata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make tessdata
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tessdata
+          path: tessdata
+          if-no-files-found: error
+          retention-days: 1
+          # The models are compressed already.
+          compression-level: 0
+
   server:
-    needs: [version, dictionaries]
+    needs: [version, dictionaries, tessdata]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -83,6 +98,10 @@ jobs:
         with:
           name: dictionaries
           path: web/public/dictionaries
+      - uses: actions/download-artifact@v4
+        with:
+          name: tessdata
+          path: tessdata
       - name: the web client, with the core for the browser and the dictionaries
         run: |
           make wasm
@@ -103,6 +122,7 @@ jobs:
                 -ldflags "-s -w -X main.version=$VERSION" -o "stage/$name/$cmd$ext" "./cmd/$cmd"
             done
             cp -r web/dist "stage/$name/web"
+            cp -r tessdata "stage/$name/tessdata"
             cp README.md CHANGELOG.md LICENSE NOTICE docs/running.md "stage/$name/"
             if [ "$os" = windows ]; then
               (cd stage && zip -qr "../out/$name.zip" "$name")
@@ -123,6 +143,7 @@ jobs:
           curl -fsS http://127.0.0.1:18080/api/server | grep -q "\"$VERSION\""
           curl -fsS http://127.0.0.1:18080/dictionaries/index.json | grep -q '"de_DE_frami"'
           ./interlinea version | grep -q "$VERSION"
+          test -f tessdata/deu.traineddata
       - uses: actions/upload-artifact@v4
         with:
           name: server
@@ -157,6 +178,7 @@ jobs:
           curl -fsS http://127.0.0.1:18080/ | grep -qi '<!doctype html'
           curl -fsS http://127.0.0.1:18080/dictionaries/index.json | grep -q '"de_DE_frami"'
           docker logs try 2>&1 | grep -q "spelling dictionaries included"
+          docker logs try 2>&1 | grep -q "text recognition models included"
           docker rm -f try
       - uses: docker/build-push-action@v6
         env:
@@ -179,7 +201,7 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
 
   desktop-linux:
-    needs: [version, dictionaries]
+    needs: [version, dictionaries, tessdata]
     # The oldest Ubuntu Qt's own files run on: an AppImage runs on
     # systems as new as the one it was built on, or newer. On Intel and
     # AMD processors 22.04; on ARM ones 24.04, as Qt's files for ARM need
@@ -209,6 +231,10 @@ jobs:
         with:
           name: dictionaries
           path: web/public/dictionaries
+      - uses: actions/download-artifact@v4
+        with:
+          name: tessdata
+          path: tessdata
       - name: system libraries
         run: |
           sudo apt-get update
@@ -233,6 +259,7 @@ jobs:
           mkdir -p AppDir/usr/share/doc/interlinea AppDir/usr/share/interlinea
           cp LICENSE NOTICE AppDir/usr/share/doc/interlinea/
           cp -r build/desktop/dictionaries AppDir/usr/share/interlinea/
+          cp -r build/desktop/tessdata AppDir/usr/share/interlinea/
           base=https://github.com/linuxdeploy
           curl -fsSL -o linuxdeploy "$base/linuxdeploy/releases/download/continuous/linuxdeploy-$ARCH.AppImage"
           curl -fsSL -o linuxdeploy-plugin-qt "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-$ARCH.AppImage"
@@ -252,6 +279,7 @@ jobs:
           "$app" --appimage-extract >/dev/null
           test -x squashfs-root/usr/bin/interlinea-core
           test -f squashfs-root/usr/share/interlinea/dictionaries/index.json
+          test -f squashfs-root/usr/share/interlinea/tessdata/eng.traineddata
           # Every library the app needs is found.
           ! (cd squashfs-root && LD_LIBRARY_PATH=usr/lib ldd usr/bin/Interlinea | grep "not found")
           QT_QPA_PLATFORM=offscreen INTERLINEA_DATA="$RUNNER_TEMP/data" timeout 15 "$app" & pid=$!
@@ -266,7 +294,7 @@ jobs:
           if-no-files-found: error
 
   desktop-windows:
-    needs: [version, dictionaries]
+    needs: [version, dictionaries, tessdata]
     runs-on: windows-latest
     # Signing goes through SignPath (docs/signing.md), which reads the files
     # to sign from this run's artifacts.
@@ -288,6 +316,10 @@ jobs:
         with:
           name: dictionaries
           path: web/public/dictionaries
+      - uses: actions/download-artifact@v4
+        with:
+          name: tessdata
+          path: tessdata
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
@@ -301,6 +333,7 @@ jobs:
           New-Item -ItemType Directory -Force stage/Interlinea | Out-Null
           Copy-Item build/desktop/Release/Interlinea.exe, build/desktop/Release/interlinea-core.exe stage/Interlinea/
           Copy-Item -Recurse build/desktop/Release/dictionaries stage/Interlinea/
+          Copy-Item -Recurse build/desktop/Release/tessdata stage/Interlinea/
           windeployqt --release --compiler-runtime --no-system-d3d-compiler --no-opengl-sw --qmldir desktop/qml stage/Interlinea/Interlinea.exe
           Copy-Item README.md, CHANGELOG.md, LICENSE, NOTICE stage/Interlinea/
       # The app and its core are signed before they go into the installer
@@ -392,6 +425,7 @@ jobs:
           test -f "$RUNNER_TEMP/installed/Interlinea.exe"
           test -f "$RUNNER_TEMP/installed/interlinea-core.exe"
           test -f "$RUNNER_TEMP/installed/dictionaries/index.json"
+          test -f "$RUNNER_TEMP/installed/tessdata/eng.traineddata"
           test -f "$RUNNER_TEMP/installed/unins000.exe"
           INTERLINEA_DATA="$RUNNER_TEMP/data2" "$RUNNER_TEMP/installed/Interlinea.exe" & sleep 12
           tasklist | grep -i "interlinea-core.exe"
@@ -404,7 +438,7 @@ jobs:
           if-no-files-found: error
 
   desktop-macos:
-    needs: [version, dictionaries]
+    needs: [version, dictionaries, tessdata]
     runs-on: macos-latest
     outputs:
       notarized: ${{ steps.dmg.outputs.notarized }}
@@ -423,6 +457,10 @@ jobs:
         with:
           name: dictionaries
           path: web/public/dictionaries
+      - uses: actions/download-artifact@v4
+        with:
+          name: tessdata
+          path: tessdata
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
@@ -441,6 +479,7 @@ jobs:
           lipo -archs "$app/Contents/MacOS/Interlinea" | grep -q x86_64
           lipo -archs "$app/Contents/MacOS/Interlinea" | grep -q arm64
           test -f "$app/Contents/Resources/dictionaries/index.json"
+          test -f "$app/Contents/Resources/tessdata/eng.traineddata"
       - name: the Developer ID certificate, in a keychain of its own
         if: env.SIGN == 'true'
         env:
