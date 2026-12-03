@@ -83,23 +83,30 @@ static void checkItem(QQuickItem *item, const QRectF &clip, QStringList *found)
         else if (QQuickItem *p = item->parentItem(); plain && p && p->inherits("QQuickLayout") && p->width() > 0) {
             const QRectF in = p->mapRectToScene(QRectF(0, 0, p->width(), p->height()));
             if (box.right() > in.right() + 1.5) {
-                // A row or column wider than its place is held so by what is
-                // in it: the widest part, down to the one that asks for it.
+                // A row or column laid out wider than its place is held so by
+                // what will not be narrower: the parts at the end of it that
+                // run past the place, deepest first.
                 QStringList chain;
-                for (QQuickItem *at = p; at && chain.size() < 8;) {
-                    QQuickItem *wide = nullptr;
-                    for (QQuickItem *c : at->childItems())
-                        if (c != item && c->isVisible() && c->implicitWidth() > in.width() + 1.5 && (!wide || c->implicitWidth() > wide->implicitWidth()))
-                            wide = c;
-                    if (!wide)
-                        break;
-                    const QString said = wide->property("text").toString();
-                    chain << QStringLiteral("%1%2 (%3)").arg(nameOf(wide), said.isEmpty() ? QString() : QStringLiteral(" \u201c%1\u201d").arg(said.left(30))).arg(wide->implicitWidth());
-                    at = wide;
-                }
+                std::function<bool(QQuickItem *)> past = [&](QQuickItem *at) {
+                    bool deeper = false;
+                    for (QQuickItem *c : at->childItems()) {
+                        if (!c->isVisible() || c->width() <= 0)
+                            continue;
+                        const QRectF r = c->mapRectToScene(QRectF(0, 0, c->width(), c->height()));
+                        if (r.right() > in.right() + 1.5 && c != item) {
+                            deeper = true;
+                            if (!past(c) && chain.size() < 4) {
+                                const QString said = c->property("text").toString();
+                                chain << QStringLiteral("%1%2 (%3 to %4)").arg(nameOf(c), said.isEmpty() ? QString() : QStringLiteral(" \u201c%1\u201d").arg(said.left(30))).arg(r.left()).arg(r.right());
+                            }
+                        }
+                    }
+                    return deeper;
+                };
+                past(p);
                 found->append(QStringLiteral("text out of its row or column: \"%1\" (to %2, the column to %3%4)")
                                   .arg(text.left(80)).arg(box.right()).arg(in.right())
-                                  .arg(chain.isEmpty() ? QString() : QStringLiteral("; held wide by ") + chain.join(QStringLiteral(" > "))));
+                                  .arg(chain.isEmpty() ? QString() : QStringLiteral("; past it: ") + chain.join(QStringLiteral(", "))));
             }
         }
         return;
