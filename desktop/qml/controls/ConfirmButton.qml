@@ -143,10 +143,16 @@ Item {
                 at = Math.min(at, win.width - 8 - implicitWidth)
             x = button.mapFromItem(null, Math.max(8, at), 0).x
         }
+        // Its size is known only once its content is laid out, which may
+        // be after it is about to show: placed again whenever it changes.
         onAboutToShow: place()
-        onImplicitWidthChanged: if (visible) place()
-        onImplicitHeightChanged: if (visible) place()
-        onOpened: (confirm.refusal !== "" ? popCancel : popYes).forceActiveFocus()
+        onImplicitWidthChanged: place()
+        onImplicitHeightChanged: place()
+        onOpened: {
+            place()
+            const answer = confirm.refusal !== "" ? popCancel : popYes
+            answer.forceActiveFocus()
+        }
         contentItem: Column {
             spacing: Theme.s2
             Txt {
