@@ -55,6 +55,8 @@ ApiResult waitFor(ApiReply *reply)
     return spy.first().first().value<ApiResult>();
 }
 
+static QString nameOf(QObject *o);
+
 // Text that runs out of its item or out of the part that clips it: the
 // rest is not seen, or lies over what is beside it.
 static void checkItem(QQuickItem *item, const QRectF &clip, QStringList *found)
@@ -80,8 +82,25 @@ static void checkItem(QQuickItem *item, const QRectF &clip, QStringList *found)
                               .arg(clip.right()));
         else if (QQuickItem *p = item->parentItem(); plain && p && p->inherits("QQuickLayout") && p->width() > 0) {
             const QRectF in = p->mapRectToScene(QRectF(0, 0, p->width(), p->height()));
-            if (box.right() > in.right() + 1.5)
-                found->append(QStringLiteral("text out of its row or column: \"%1\"").arg(text.left(80)));
+            if (box.right() > in.right() + 1.5) {
+                // A row or column wider than its place is held so by what is
+                // in it: the widest part, down to the one that asks for it.
+                QStringList chain;
+                for (QQuickItem *at = p; at && chain.size() < 8;) {
+                    QQuickItem *wide = nullptr;
+                    for (QQuickItem *c : at->childItems())
+                        if (c != item && c->isVisible() && c->implicitWidth() > in.width() + 1.5 && (!wide || c->implicitWidth() > wide->implicitWidth()))
+                            wide = c;
+                    if (!wide)
+                        break;
+                    const QString said = wide->property("text").toString();
+                    chain << QStringLiteral("%1%2 (%3)").arg(nameOf(wide), said.isEmpty() ? QString() : QStringLiteral(" \u201c%1\u201d").arg(said.left(30))).arg(wide->implicitWidth());
+                    at = wide;
+                }
+                found->append(QStringLiteral("text out of its row or column: \"%1\" (to %2, the column to %3%4)")
+                                  .arg(text.left(80)).arg(box.right()).arg(in.right())
+                                  .arg(chain.isEmpty() ? QString() : QStringLiteral("; held wide by ") + chain.join(QStringLiteral(" > "))));
+            }
         }
         return;
     }
