@@ -102,7 +102,20 @@ private slots:
         QVERIFY(app.click(ask));
         QTRY_VERIFY(last->property("asking").toBool());
         QVERIFY(last->property("refusal").toString().startsWith(QStringLiteral("This is the project's only file to translate")));
-        QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window)));
+        // Where the question stands, should it be out of place.
+        const auto where = [&] {
+            QObject *pop = app.find(last, QStringLiteral("confirmPopup"));
+            auto *b = qobject_cast<QQuickItem *>(ask);
+            if (!pop || !b)
+                return QStringLiteral("\nno popup");
+            const QRectF at = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+            return QStringLiteral("\nthe button at %1 to %2 in a window %3 wide; the popup %4 at x %5, y %6, %7 wide (implicitly %8)")
+                .arg(at.left()).arg(at.right()).arg(app.window->width())
+                .arg(pop->property("opened").toBool() ? QStringLiteral("open") : QStringLiteral("closed"))
+                .arg(pop->property("x").toReal()).arg(pop->property("y").toReal())
+                .arg(pop->property("width").toReal()).arg(pop->property("implicitWidth").toReal());
+        };
+        QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window) + where()));
         app.shot(QStringLiteral("remove-only-file"));
         QObject *ok = app.find(last, QStringLiteral("confirmCancelHere"));
         if (!ok || !ok->property("visible").toBool())
