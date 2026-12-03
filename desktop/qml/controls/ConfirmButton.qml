@@ -128,6 +128,9 @@ Item {
         objectName: "confirmPopup"
         parent: button
         readonly property int gap: 4
+        // A Templates popup has no size of its own: its content's.
+        implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset, implicitContentWidth + leftPadding + rightPadding)
+        implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
         padding: Theme.s3
         modal: false
         focus: true
