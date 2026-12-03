@@ -415,6 +415,8 @@ Item {
                             ConfirmButton {
                                 objectName: "removeFile:" + frow.fname
                                 visible: project.manages
+                                // A question in the row would widen its column.
+                                inline: false
                                 text: qsTr("Remove")
                                 iconName: "trash"
                                 action: qsTr("Remove")

@@ -22,6 +22,9 @@ Item {
     // Why the step cannot be taken now (the only file a project has to
     // translate): said instead of the question, with OK.
     property string refusal: ""
+    // false asks in the popup always: where the place is a cell of a
+    // table, whose column the question would widen while it shows.
+    property bool inline: true
     // Asking, in its place or in the popup.
     readonly property bool asking: inPlace || pop.opened
     property bool inPlace: false
@@ -30,6 +33,11 @@ Item {
     implicitHeight: inPlace ? askRow.implicitHeight : button.implicitHeight
 
     function ask() {
+        // A refusal is a sentence or two: it is said beside the button.
+        if (!inline || refusal !== "") {
+            pop.open()
+            return
+        }
         inPlace = true
         Qt.callLater(fitOrPop)
     }
@@ -112,8 +120,9 @@ Item {
         }
     }
 
-    // The question where its place has no room: under the button, or above
-    // it near the bottom of the window, its right edge at the button's.
+    // The question where its place has no room, or where it must not
+    // widen it: under the button, or above it near the bottom of the
+    // window, its right edge at the button's.
     T.Popup {
         id: pop
         objectName: "confirmPopup"
@@ -128,10 +137,11 @@ Item {
             const h = implicitHeight
             const below = !win || button.mapToItem(null, 0, button.height).y + gap + h <= win.height - 8
             y = below ? button.height + gap : -h - gap
-            let left = button.width - implicitWidth
-            const sceneLeft = button.mapToItem(null, left, 0).x
-            if (sceneLeft < 8) left += 8 - sceneLeft
-            x = left
+            // Its right edge at the button's, kept 8 px inside the window.
+            let at = button.mapToItem(null, button.width - implicitWidth, 0).x
+            if (win)
+                at = Math.min(at, win.width - 8 - implicitWidth)
+            x = button.mapFromItem(null, Math.max(8, at), 0).x
         }
         onAboutToShow: place()
         onImplicitWidthChanged: if (visible) place()

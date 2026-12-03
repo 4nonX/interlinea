@@ -80,14 +80,15 @@ private slots:
             QVERIFY2(broken.isEmpty(), qPrintable(QStringLiteral("project page at %1x%2:\n%3").arg(size.width()).arg(size.height()).arg(broken)));
         }
 
-        // Each asked and answered with real clicks: the long name's question
-        // has no room in its row and opens beside it.
+        // Each asked and answered with real clicks, the question beside its
+        // button, where it does not widen the table.
         QVERIFY(app.confirm(QStringLiteral("removeFile:") + longName));
         QTRY_COMPARE_WITH_TIMEOUT(app.notice(), QStringLiteral("Removed ") + longName, 10000);
         QTRY_COMPARE_WITH_TIMEOUT(files(), 2, 10000);
         QTRY_VERIFY_WITH_TIMEOUT(!app.find(QStringLiteral("removeFile:") + longName), 10000);
         app.window->resize(QSize(1024, 700));
         QVERIFY(app.confirm(QStringLiteral("removeFile:Hinweis.txt")));
+        QVERIFY2(layoutProblems(app.window).isEmpty(), qPrintable(layoutProblems(app.window)));
         QTRY_COMPARE_WITH_TIMEOUT(files(), 1, 10000);
 
         // The last file to translate: the button says why it stays, and its

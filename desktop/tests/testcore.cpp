@@ -259,12 +259,23 @@ static void checkButtons(QQuickWindow *window, QQuickItem *item, QStringList *fo
             // is not looked at here.)
             if (box.left() < room.left() || box.right() > room.right()) {
                 QString what = nameOf(item);
-                if (what.startsWith(QLatin1String("Button_")) || what.startsWith(QLatin1String("IconButton")))
-                    for (QQuickItem *a = item->parentItem(); a; a = a->parentItem())
+                if (what.startsWith(QLatin1String("Button_")) || what.startsWith(QLatin1String("IconButton"))) {
+                    // What it says, and what holds it up to the nearest
+                    // part with a name: enough to find it in the QML.
+                    const QString said = item->property("accessibleName").toString().isEmpty() ? item->property("text").toString()
+                                                                                               : item->property("accessibleName").toString();
+                    if (!said.isEmpty())
+                        what += QStringLiteral(" \u201c%1\u201d").arg(said);
+                    QStringList chain;
+                    for (QQuickItem *a = item->parentItem(); a && chain.size() < 8; a = a->parentItem()) {
                         if (!a->objectName().isEmpty()) {
-                            what += QStringLiteral(" in \"%1\"").arg(a->objectName());
+                            chain << QStringLiteral("\"%1\"").arg(a->objectName());
                             break;
                         }
+                        chain << QStringLiteral("%1 (%2 wide)").arg(QString::fromLatin1(a->metaObject()->className()).section(QLatin1Char('_'), 0, 0)).arg(a->width());
+                    }
+                    what += QStringLiteral(" in ") + chain.join(QStringLiteral(" in "));
+                }
                 found->append(QStringLiteral("the button \"%1\" (x %2 to %3) runs out of the side of %4 (x %5 to %6), which cuts it off")
                                   .arg(what).arg(box.left()).arg(box.right())
                                   .arg(QString::fromLatin1(p->metaObject()->className())).arg(room.left()).arg(room.right()));
