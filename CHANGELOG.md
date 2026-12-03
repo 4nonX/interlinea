@@ -32,8 +32,10 @@ takes its notes from its section here.
   needs one). Its Remove button now says so, and how to replace it,
   instead of failing.
 - Desktop app: in a narrow window, a term's status and its Edit and
-  Remove buttons ran out of the entry's side. The term now wraps and
-  leaves them their room.
+  Remove buttons ran out of the entry's side. Where there is no room for
+  one line, the status goes under the term; the question of a term's
+  Remove, and of a file's, opens beside its button and stays inside the
+  window.
 
 ### Tests
 

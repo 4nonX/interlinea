@@ -133,7 +133,7 @@ Item {
         focus: true
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
         function place() {
-            const win = T.Overlay.overlay
+            const win = button.Window.window
             const h = implicitHeight
             const below = !win || button.mapToItem(null, 0, button.height).y + gap + h <= win.height - 8
             y = below ? button.height + gap : -h - gap
