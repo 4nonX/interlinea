@@ -7,6 +7,29 @@ takes its notes from its section here.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-25
+
+### Security
+
+- Interlinea is built with the current versions of Go (1.27.5) and of the
+  libraries it uses: the PostgreSQL driver pgx (5.7.5 to 5.14.0) and the
+  Go modules for networking, cryptography and text. The versions before
+  had publicly known security holes, two of them rated critical, in pgx
+  (CVE-2026-33815, CVE-2026-33816). They were found by comparing version
+  numbers; whether they could be used against Interlinea was not tested.
+  Everyone who runs a team server or the desktop app should update.
+- The server image starts from Debian 13's base files, with current root
+  certificates and time zones.
+
+### Fixed
+
+- The web app's sign-in cookie lasts as long as the sign-in by the
+  server's own clock, the one that also decides when a sign-in ends.
+
+### Changed
+
+- Building from source needs Go 1.27.5 or newer.
+
 ## [0.8.0] - 2026-12-03
 
 ### Added
@@ -760,7 +783,8 @@ version 3.
   a test, and the steps of each store's schema can no longer be changed
   once recorded.
 
-[Unreleased]: https://github.com/4nonX/interlinea/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/4nonX/interlinea/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/4nonX/interlinea/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/4nonX/interlinea/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/4nonX/interlinea/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/4nonX/interlinea/compare/v0.6.2...v0.7.0
