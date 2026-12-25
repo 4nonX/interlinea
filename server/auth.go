@@ -61,7 +61,7 @@ func (s *Server) secure(r *http.Request) bool {
 }
 
 func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, secret string, expires time.Time) {
-	maxAge := int(time.Until(expires).Seconds())
+	maxAge := int(expires.Sub(s.cfg.Now()).Seconds())
 	if secret == "" || maxAge < 1 {
 		maxAge = -1
 	}
