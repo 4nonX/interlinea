@@ -14,7 +14,7 @@ the team server, the desktop app (Qt 6, C++20) and the browser client
 
 ## The Go core
 
-Requires Go 1.24 or newer. No C compiler is needed.
+Requires Go 1.27.5 or newer. No C compiler is needed.
 
 ```
 go build -o bin/ ./cmd/...

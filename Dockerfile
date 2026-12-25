@@ -8,7 +8,7 @@
 # The spelling dictionaries that come with Interlinea, fetched from the
 # LibreOffice dictionaries once, on the machine that builds, for every
 # platform of the image.
-FROM --platform=$BUILDPLATFORM golang:1.24-bookworm AS dictionaries
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS dictionaries
 WORKDIR /src
 COPY go.mod go.sum Makefile ./
 COPY langtag/ langtag/
@@ -18,12 +18,12 @@ RUN make dictionaries DICT_DIR=/out/dictionaries
 
 # The text recognition models that come with Interlinea, for PDFs whose
 # pages are pictures, likewise.
-FROM --platform=$BUILDPLATFORM golang:1.24-bookworm AS tessdata
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS tessdata
 WORKDIR /src
 COPY Makefile ./
 RUN make tessdata TESSDATA_DIR=/out/tessdata
 
-FROM golang:1.24-bookworm AS core
+FROM golang:1.27-bookworm AS core
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -47,7 +47,7 @@ COPY --from=core /out/core/ public/core/
 COPY --from=dictionaries /out/dictionaries/ public/dictionaries/
 RUN npm run build
 
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=core /out/interlinea-server /usr/local/bin/interlinea-server
 COPY --from=tessdata /out/tessdata /usr/local/share/interlinea/tessdata
 COPY --from=web /src/web/dist /web

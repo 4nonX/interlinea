@@ -6,7 +6,7 @@ app, in the browser, and on a team server that a team shares.
 
 [![Version](https://img.shields.io/github/v/release/4nonX/interlinea?style=flat-square)](https://github.com/4nonX/interlinea/releases/latest)
 [![License](https://img.shields.io/badge/license-AGPLv3-blue?style=flat-square)](LICENSE)
-[![Go](https://img.shields.io/badge/Go-1.24-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
+[![Go](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
 [![Qt](https://img.shields.io/badge/Qt-6-41CD52?style=flat-square&logo=qt&logoColor=white)](docs/desktop.md)
 [![CI](https://github.com/4nonX/interlinea/actions/workflows/ci.yml/badge.svg)](https://github.com/4nonX/interlinea/actions/workflows/ci.yml)
 
@@ -141,7 +141,7 @@ end of its address.
 
 ## Building from source
 
-Go 1.24 or newer; no C compiler is needed.
+Go 1.27.5 or newer; no C compiler is needed.
 
 ```
 go build -o bin/ ./cmd/...        # the server, the command line, the desktop app's core
